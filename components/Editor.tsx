@@ -398,8 +398,10 @@ export const Editor = forwardRef<EditorHandle, EditorProps>(({
       const prevId = prevCardIdRef.current;
 
       if (initialCard) {
-          // カーソル位置を保存
-          const savedCursorPos = bodyRef.current?.selectionStart;
+          // 復元に使うカーソル位置・選択範囲は caretRef（選択のたびに同期される直前の値）から取る。
+          // ここで DOM から読み直すと、再レンダーで textarea の value が差し替わった際に
+          // ブラウザが選択を末尾に倒した後の位置を拾ってしまう。
+          const savedCaret = caretRef.current;
           
           setType(initialCard.type);
           setTitle(initialCard.title);
@@ -417,10 +419,10 @@ export const Editor = forwardRef<EditorHandle, EditorProps>(({
           setSplitHint('');
           
           // カーソル位置を復元（編集中のみ）
-          if (savedCursorPos !== undefined && isEditingBody && prevId === currentId) {
+          if (savedCaret && isEditingBody && prevId === currentId) {
               setTimeout(() => {
                   if (bodyRef.current) {
-                      bodyRef.current.setSelectionRange(savedCursorPos, savedCursorPos);
+                      bodyRef.current.setSelectionRange(savedCaret.start, savedCaret.end);
                   }
               }, 0);
           }
@@ -507,6 +509,9 @@ export const Editor = forwardRef<EditorHandle, EditorProps>(({
   };
 
   const selectionRangeRef = useRef<{ start: number; end: number } | null>(null);
+  // カーソル位置・選択範囲の最新値（折りたたまれたカーソルも含む）。保存の往復で initialCard が
+  // 差し替わったときの復元に使う。
+  const caretRef = useRef<{ start: number; end: number } | null>(null);
   // テキストエリアの選択範囲を state に同期する。
   // iOS Safari では textarea の select イベントがタッチ選択で安定して発火しないため、
   // 複数のイベントと selectionchange から拾う。値が変わったときだけ setState する。
@@ -515,6 +520,7 @@ export const Editor = forwardRef<EditorHandle, EditorProps>(({
     if (!ta) return;
     const s = ta.selectionStart;
     const e = ta.selectionEnd;
+    if (s !== null && e !== null) caretRef.current = { start: s, end: e };
     const next = (s !== null && e !== null && s !== e) ? { start: s, end: e } : null;
     const prev = selectionRangeRef.current;
     if ((prev?.start ?? -1) !== (next?.start ?? -1) || (prev?.end ?? -1) !== (next?.end ?? -1)) {
@@ -1414,6 +1420,10 @@ export const Editor = forwardRef<EditorHandle, EditorProps>(({
                                             const selectedText = ta.value.substring(s, en);
                                             if (!(selectedText.startsWith('[[') && selectedText.endsWith(']]'))) {
                                                 const newBody = ta.value.substring(0, s) + '[[' + selectedText + ']]' + ta.value.substring(en);
+                                                // 保存の往復で選択が末尾に飛ばないよう、復元先を先に記録しておく
+                                                caretRef.current = { start: s + 2, end: en + 2 };
+                                                selectionRangeRef.current = { start: s + 2, end: en + 2 };
+                                                setSelectionRange({ start: s + 2, end: en + 2 });
                                                 setBody(newBody);
                                                 handleAutoSave(newBody);
                                                 requestAnimationFrame(() => {
