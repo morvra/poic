@@ -1396,6 +1396,35 @@ export const Editor = forwardRef<EditorHandle, EditorProps>(({
                         value={body}
                         onChange={handleBodyChange}
                         onKeyDown={(e) => {
+                            // ショートカット（選択中のみ）：Ctrl/Cmd+L = 選択範囲を [[ ]] で囲う、Ctrl/Cmd+K = 選択範囲を別カードに切り出す
+                            if ((e.ctrlKey || e.metaKey) && !e.shiftKey && !e.altKey && !e.nativeEvent.isComposing) {
+                                const shortcutKey = e.key.toLowerCase();
+                                if (shortcutKey === 'l' || shortcutKey === 'k') {
+                                    const ta = e.target as HTMLTextAreaElement;
+                                    const s = ta.selectionStart;
+                                    const en = ta.selectionEnd;
+                                    if (s !== null && en !== null && s !== en) {
+                                        e.preventDefault();
+                                        if (shortcutKey === 'k') {
+                                            const range = { start: s, end: en };
+                                            selectionRangeRef.current = range;
+                                            setSelectionRange(range);
+                                            openSplitForm(range);
+                                        } else {
+                                            const selectedText = ta.value.substring(s, en);
+                                            if (!(selectedText.startsWith('[[') && selectedText.endsWith(']]'))) {
+                                                const newBody = ta.value.substring(0, s) + '[[' + selectedText + ']]' + ta.value.substring(en);
+                                                setBody(newBody);
+                                                handleAutoSave(newBody);
+                                                requestAnimationFrame(() => {
+                                                    if (bodyRef.current) bodyRef.current.setSelectionRange(s + 2, en + 2);
+                                                });
+                                            }
+                                        }
+                                        return;
+                                    }
+                                }
+                            }
                             if (e.key === 'Enter' && !e.shiftKey && !e.ctrlKey && !e.metaKey) {
                                 const textarea = e.target as HTMLTextAreaElement;
                                 const text = textarea.value;

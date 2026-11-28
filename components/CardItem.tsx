@@ -90,30 +90,27 @@ export const CardItem: React.FC<CardItemProps> = ({
       style={style}
     >
       <div className="p-2 flex flex-col h-full">
-        {/* Header: Title and Type */}
-        <div className="flex items-center justify-between mb-2 py-1.5 gap-1.5 sm:gap-3">
-            <div className="flex items-center gap-1 sm:gap-2 flex-1 min-w-0">
-                {isSelectionMode && (
-                  <div className="text-stone-400 mr-1 shrink-0">
-                    {isSelected ? <CheckSquare size={20} className="text-blue-600" /> : <Square size={20} />}
-                  </div>
-                )}
-
-                <div className={`flex items-center shrink-0 ${typeBadgeClass} px-1 sm:px-1.5 py-0.5 rounded`} title={card.type}>
-                    <TypeIcon type={card.type} />
-                </div>
-                
-                {onTogglePin && !isSelectionMode && card.isPinned && (
-                    <button
-                        onClick={(e) => { e.stopPropagation(); onTogglePin(card.id); }}
-                        className="shrink-0 text-yellow-500 hover:text-stone-400 transition-colors"
-                        title="ピン留めを解除"
-                    >
-                        <Pin size={16} fill="currentColor" />
-                    </button>
-                )}
-
+        {/* Header: Title and Type（アイコン等はタイトル文中のインライン要素として置き、2行目はアイコンの下に回り込む） */}
+        <div className="flex items-start justify-between mb-1 gap-1.5 sm:gap-3">
+            <div className="flex-1 min-w-0">
                 <h3 className={`font-bold text-ink text-sm sm:text-[13px] leading-tight line-clamp-2 break-words group-hover:text-stone-700 transition-colors ${card.completed ? 'text-stone-400' : ''}`}>
+                  {isSelectionMode && (
+                    <span className="inline-block align-[-4px] text-stone-400 mr-1.5">
+                      {isSelected ? <CheckSquare size={20} className="text-blue-600" /> : <Square size={20} />}
+                    </span>
+                  )}
+                  <span className={`inline-flex items-center align-[-4px] ${typeBadgeClass} px-1 sm:px-1.5 py-0.5 rounded mr-1.5`} title={card.type}>
+                      <TypeIcon type={card.type} />
+                  </span>
+                  {onTogglePin && !isSelectionMode && card.isPinned && (
+                      <button
+                          onClick={(e) => { e.stopPropagation(); onTogglePin(card.id); }}
+                          className="inline-block align-[-4px] text-yellow-500 hover:text-stone-400 transition-colors mr-1.5"
+                          title="ピン留めを解除"
+                      >
+                          <Pin size={16} fill="currentColor" />
+                      </button>
+                  )}
                   {card.title}
                 </h3>
             </div>
