@@ -113,7 +113,7 @@ export const CardItem: React.FC<CardItemProps> = ({
                     </button>
                 )}
 
-                <h3 className={`font-bold text-ink text-sm sm:text-[13px] leading-tight truncate group-hover:text-stone-700 transition-colors ${card.completed ? 'text-stone-400' : ''}`}>
+                <h3 className={`font-bold text-ink text-sm sm:text-[13px] leading-tight line-clamp-2 break-words group-hover:text-stone-700 transition-colors ${card.completed ? 'text-stone-400' : ''}`}>
                   {card.title}
                 </h3>
             </div>
@@ -188,9 +188,9 @@ export const CardItem: React.FC<CardItemProps> = ({
               />
           </div>
         ) : (
-          <div className="relative">
-             <div className="max-h-[7rem] line-clamp-4 font-sans text-sm text-ink/90 leading-relaxed">
-                <CardRenderer content={card.body} onLinkClick={onLinkClick} sizeClassName="text-[13px] leading-[1.6] sm:text-sm sm:leading-[1.65]" />
+          <div className="relative flex-1 min-h-0">
+             <div className="line-clamp-5 font-sans text-sm text-ink/90 leading-relaxed">
+                <CardRenderer content={card.body} onLinkClick={onLinkClick} sizeClassName="text-[13px] leading-[1.6]" />
              </div>
           </div>
         )}
