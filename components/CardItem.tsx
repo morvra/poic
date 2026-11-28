@@ -91,7 +91,7 @@ export const CardItem: React.FC<CardItemProps> = ({
     >
       <div className="p-2 flex flex-col h-full">
         {/* Header: Title and Type（アイコン等はタイトル文中のインライン要素として置き、2行目はアイコンの下に回り込む） */}
-        <div className="flex items-start justify-between mb-1 gap-1.5 sm:gap-3">
+        <div className="flex items-start justify-between mb-1.5 py-1 gap-1.5 sm:gap-3">
             <div className="flex-1 min-w-0">
                 <h3 className={`font-bold text-ink text-sm sm:text-[13px] leading-tight line-clamp-2 break-words group-hover:text-stone-700 transition-colors ${card.completed ? 'text-stone-400' : ''}`}>
                   {isSelectionMode && (
