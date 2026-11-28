@@ -41,7 +41,7 @@ export const CardRenderer: React.FC<CardRendererProps> = ({ content, onLinkClick
               e.stopPropagation(); 
               onLinkClick(term, e); 
           }}
-          className="text-blue-600 hover:text-blue-800 hover:underline cursor-pointer font-medium rounded-sm inline"
+          className="text-blue-600 hover:text-blue-800 hover:underline cursor-pointer rounded-sm inline"
         >
           <span className="text-blue-300 select-none">[[</span>
           {term}
@@ -61,7 +61,7 @@ export const CardRenderer: React.FC<CardRendererProps> = ({ content, onLinkClick
           target="_blank"
           rel="noopener noreferrer"
           onClick={(e) => e.stopPropagation()}
-          className="text-blue-600 hover:underline font-medium"
+          className="text-blue-600 hover:underline"
         >
           {text}
         </a>
