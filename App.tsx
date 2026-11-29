@@ -747,6 +747,27 @@ export default function App() {
       if (['INPUT', 'TEXTAREA'].includes((e.target as HTMLElement).tagName)) return; 
 
       // ─────────────────────────────────────────────
+      // モーダル表示中の ↑ / ↓ / PageUp / PageDown :
+      // フォーカスがモーダル外（裏の一覧のカード等）にあると、キー入力が裏の一覧を
+      // スクロールしてしまうので、モーダル内のスクロール領域へ振り替える。
+      // フォーカスがスクロール領域内にあるときは通常のスクロールに任せる
+      // ─────────────────────────────────────────────
+      if (activeModalCardId && (e.key === 'ArrowUp' || e.key === 'ArrowDown' || e.key === 'PageUp' || e.key === 'PageDown')) {
+        const target = e.target as HTMLElement;
+        if (!target.closest('.modal-scroll-area')) {
+          const scroller = document.querySelector('[data-modal-overlay] .modal-scroll-area');
+          if (scroller) {
+            e.preventDefault();
+            if (e.key === 'ArrowDown') scroller.scrollTop += 40;
+            else if (e.key === 'ArrowUp') scroller.scrollTop -= 40;
+            else if (e.key === 'PageDown') scroller.scrollTop += scroller.clientHeight;
+            else scroller.scrollTop -= scroller.clientHeight;
+          }
+        }
+        return;
+      }
+
+      // ─────────────────────────────────────────────
       // j / k / r / ← / → : カードが開いているとき前後・ランダムに移動
       // （←→はモーダル外側の前後ボタンと同じ向き：←=前、→=次）
       // ─────────────────────────────────────────────
@@ -1408,6 +1429,7 @@ return (
       {/* モーダルオーバーレイ - サイドバー+メイン画面（右側カード除く）全体をカバー (z-index 50) */}
       {activeModalCard && (
           <div 
+              data-modal-overlay="true"
               className="fixed top-0 bottom-0 left-0 z-50 flex items-center justify-center p-4 sm:p-8 bg-stone-900/20 backdrop-blur-[1px] animate-in fade-in duration-200"
               onMouseDown={(e) => {
                 // 押下が背景から始まった場合だけ、背景クリックで閉じる対象にする
