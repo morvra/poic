@@ -83,7 +83,7 @@ export const CardItem: React.FC<CardItemProps> = ({
       className={`
         group relative w-full h-48 bg-paper bg-gradient-to-b from-white via-paper to-paper border border-t-[4px] ${borderClass}
         shadow-[inset_0_1px_0_rgba(255,255,255,0.95),0_1px_2px_rgba(28,25,23,0.08),0_6px_16px_-6px_rgba(28,25,23,0.18),0_16px_32px_-16px_rgba(28,25,23,0.22)]
-        hover:shadow-[inset_0_1px_0_rgba(255,255,255,0.95),0_2px_4px_rgba(28,25,23,0.10),0_10px_24px_-6px_rgba(28,25,23,0.26),0_24px_48px_-16px_rgba(28,25,23,0.30)]
+        hover:shadow-[inset_0_1px_0_rgba(255,255,255,0.95),0_1px_3px_rgba(28,25,23,0.09),0_8px_20px_-6px_rgba(28,25,23,0.21),0_20px_40px_-16px_rgba(28,25,23,0.26)]
         transition-all duration-200 cursor-pointer
         mb-1 overflow-hidden
         ${isSelected ? 'border-stone-400 bg-stone-50 ring-2 ring-stone-400' : 'border-stone-300/70'}
