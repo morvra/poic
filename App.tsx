@@ -720,11 +720,13 @@ export default function App() {
 
     const nextCard = orderedCards[nextIndex];
 
+    // j/k/r・スワイプは一覧順の移動でリンクを辿った経路ではないので、
+    // パンくず履歴は記録せずクリアする（パンくず／戻るボタンはリンク移動の時だけ出す）
     if (activeModalCardId) {
-      setModalNavTrail(prev => recordNavigation(prev, activeModalCardId, nextCard.id));
+      setModalNavTrail([]);
       setActiveModalCardId(nextCard.id);
     } else {
-      setSideNavTrail(prev => recordNavigation(prev, activeSideCardId, nextCard.id));
+      setSideNavTrail([]);
       setActiveSideCardId(nextCard.id);
     }
   }, [activeModalCardId, activeSideCardId, pinnedCards, unpinnedCards]);
