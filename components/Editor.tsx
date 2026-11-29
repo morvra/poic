@@ -283,6 +283,17 @@ export const Editor = forwardRef<EditorHandle, EditorProps>(({
         isTracking = false;
         return;
       }
+      // 横スクロール可能な要素（パンくずリスト等）の中から始まったタッチは、
+      // その要素自身のスクロールに使うのでカード送りの対象にしない
+      let el = e.target as HTMLElement | null;
+      while (el && el !== container) {
+        const style = window.getComputedStyle(el);
+        if ((style.overflowX === 'auto' || style.overflowX === 'scroll') && el.scrollWidth > el.clientWidth) {
+          isTracking = false;
+          return;
+        }
+        el = el.parentElement;
+      }
       const touch = e.touches[0];
       touchStartX = touch.clientX;
       touchStartY = touch.clientY;
