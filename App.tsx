@@ -94,6 +94,10 @@ export default function App() {
   
   const [phantomCards, setPhantomCards] = useState<Map<string, Partial<Card>>>(new Map());
 
+  // カード間移動の履歴（パンくず表示・「戻る」用）。モーダル／サイドパネルで個別に持つ
+  const [modalNavTrail, setModalNavTrail] = useState<string[]>([]);
+  const [sideNavTrail, setSideNavTrail] = useState<string[]>([]);
+
   const [dropboxToken, setDropboxToken] = useState<string | null>(localStorage.getItem('dropbox_access_token'));
   const [isDropboxConnected, setIsDropboxConnected] = useState(isAuthenticated());
   const [isSyncing, setIsSyncing] = useState(false);
@@ -717,8 +721,10 @@ export default function App() {
     const nextCard = orderedCards[nextIndex];
 
     if (activeModalCardId) {
+      setModalNavTrail(prev => recordNavigation(prev, activeModalCardId, nextCard.id));
       setActiveModalCardId(nextCard.id);
     } else {
+      setSideNavTrail(prev => recordNavigation(prev, activeSideCardId, nextCard.id));
       setActiveSideCardId(nextCard.id);
     }
   }, [activeModalCardId, activeSideCardId, pinnedCards, unpinnedCards]);
@@ -938,6 +944,11 @@ export default function App() {
     const isMultiOpen = e?.metaKey || e?.ctrlKey;
 
     if (isMultiOpen) {
+        if (activeSideCardId) {
+            setSideNavTrail(prev => recordNavigation(prev, activeSideCardId, card.id));
+        } else {
+            setSideNavTrail([]);
+        }
         setActiveSideCardId(card.id);
         // Don't close modal if open? No, typically focus shifts.
         // User preference: "Ctrl+Click opens right. Normal click opens focused mode on left."
@@ -946,6 +957,11 @@ export default function App() {
         // Actually, let's stick to: Ctrl+click = side panel update. Normal click = modal update.
         // If modal is open, normal click replaces modal content.
     } else {
+        if (activeModalCardId) {
+            setModalNavTrail(prev => recordNavigation(prev, activeModalCardId, card.id));
+        } else {
+            setModalNavTrail([]);
+        }
         setActiveModalCardId(card.id);
     }
   };
@@ -954,12 +970,50 @@ export default function App() {
       const tempId = `new-${Date.now()}`;
       const newPhantom: Partial<Card> = { id: tempId, type: CardType.Record, title: '', body: '', createdAt: Date.now(), updatedAt: Date.now(), stacks: [], isDeleted: false, isPinned: false };
       setPhantomCards(prev => new Map(prev).set(tempId, newPhantom));
+      setModalNavTrail([]);
       setActiveModalCardId(tempId);
+  };
+
+  // 移動履歴の更新：fromId を末尾に積む。toId が既に履歴内にある場合はそこまで巻き戻す（ブラウザ履歴式）
+  const recordNavigation = (prev: string[], fromId: string | null, toId: string): string[] => {
+      if (!fromId || fromId === toId) return prev;
+      const idx = prev.indexOf(toId);
+      const base = idx >= 0 ? prev.slice(0, idx) : prev;
+      return [...base, fromId].slice(-20);
+  };
+
+  // 履歴ID列を表示用（タイトル付き）に解決する。削除済み・存在しないカードは落とす
+  const resolveNavTrail = (trail: string[]): { id: string; title: string }[] => {
+      const resolved: { id: string; title: string }[] = [];
+      for (const id of trail) {
+          const card = cards.find(c => c.id === id && !c.isDeleted);
+          if (card) { resolved.push({ id, title: card.title }); continue; }
+          const phantom = phantomCards.get(id);
+          if (phantom && phantom.title) resolved.push({ id, title: phantom.title });
+      }
+      return resolved;
+  };
+
+  // パンくずクリック：そのカードまで戻る（履歴はそこより前だけ残す）
+  const handleTrailJump = (surface: 'modal' | 'side', targetId: string) => {
+      if (surface === 'modal') {
+          const idx = modalNavTrail.indexOf(targetId);
+          if (idx < 0) return;
+          modalEditorRef.current?.flushSave();
+          setActiveModalCardId(targetId);
+          setModalNavTrail(modalNavTrail.slice(0, idx));
+      } else {
+          const idx = sideNavTrail.indexOf(targetId);
+          if (idx < 0) return;
+          sideEditorRef.current?.flushSave();
+          setActiveSideCardId(targetId);
+          setSideNavTrail(sideNavTrail.slice(0, idx));
+      }
   };
 
   const handleLinkClick = (term: string, e?: React.MouseEvent) => {
     if (term.startsWith('#')) {
-        setSearchQuery(term); setViewMode('All'); setActiveStack(null); setIsSidebarOpen(false); setActiveModalCardId(null); return;
+        setSearchQuery(term); setViewMode('All'); setActiveStack(null); setIsSidebarOpen(false); setModalNavTrail([]); setActiveModalCardId(null); return;
     }
 
     const targetCard = cards.find(c => !c.isDeleted && c.title.toLowerCase() === term.toLowerCase());
@@ -973,21 +1027,27 @@ export default function App() {
     }
 
     const isMultiOpen = e?.metaKey || e?.ctrlKey;
-    
+
     if (isMultiOpen) {
+        setSideNavTrail(prev => recordNavigation(prev, activeSideCardId, targetId));
         setActiveSideCardId(targetId);
     } else {
         if (activeModalCardId) {
+            setModalNavTrail(prev => recordNavigation(prev, activeModalCardId, targetId));
             setActiveModalCardId(targetId);
         } else if (activeSideCardId) {
+            setSideNavTrail(prev => recordNavigation(prev, activeSideCardId, targetId));
             setActiveSideCardId(targetId);
         } else {
+            setModalNavTrail([]);
             setActiveModalCardId(targetId);
         }
     }
   };
 
   const handleMoveToSide = (id: string) => {
+      setSideNavTrail(modalNavTrail);
+      setModalNavTrail([]);
       setActiveSideCardId(id);
       setActiveModalCardId(null);
   };
@@ -1004,6 +1064,7 @@ export default function App() {
           // phantomCardsから削除
           setPhantomCards(prev => { const n = new Map(prev); n.delete(activeModalCardId); return n; });
       }
+      setModalNavTrail([]);
       setActiveModalCardId(null);
   };
 
@@ -1018,6 +1079,7 @@ export default function App() {
         
         setPhantomCards(prev => { const n = new Map(prev); n.delete(activeSideCardId); return n; });
     }
+    setSideNavTrail([]);
     setActiveSideCardId(null);
   };
 
@@ -1366,8 +1428,10 @@ return (
                     }}
                     onCancel={handleCloseModal}
                     onDelete={() => handleDeleteCard(activeModalCard.id)}
-                    onNavigate={(term, e) => handleLinkClick(term, e)} 
-                    backlinks={modalBacklinks} 
+                    onNavigate={(term, e) => handleLinkClick(term, e)}
+                    backlinks={modalBacklinks}
+                    navTrail={resolveNavTrail(modalNavTrail)}
+                    onTrailJump={(id) => handleTrailJump('modal', id)}
                     onCreateLinkedCard={handleCreateLinkedCard}
                     onMoveToSide={() => handleMoveToSide(activeModalCard.id)}
                     onRequestClose={handleCloseModal}
@@ -1646,8 +1710,10 @@ return (
                       }}
                       onCancel={handleCloseSide}
                       onDelete={() => handleDeleteCard(activeSideCard.id)}
-                      onNavigate={(term, e) => handleLinkClick(term, e)} 
+                      onNavigate={(term, e) => handleLinkClick(term, e)}
                       backlinks={sideBacklinks}
+                      navTrail={resolveNavTrail(sideNavTrail)}
+                      onTrailJump={(id) => handleTrailJump('side', id)}
                       onCreateLinkedCard={handleCreateLinkedCard}
                       onSwipeNavigate={(direction) => navigateCard(direction)}
                   />

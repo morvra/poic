@@ -5,7 +5,7 @@ import { formatTimeShort, formatTimestampByPattern, parseTitleAsLink } from '../
 import { CardRenderer } from './CardRenderer';
 import { LinkCard } from './LinkCard';
 import { LinkItem } from './LinkItem';
-import { Calendar, Save, X, Trash2, Clock, CheckCircle, Circle, Link as LinkIcon, AlertTriangle, FileText, Lightbulb, CheckSquare, BookOpen, Pin, ArrowRightFromLine, ExternalLink, Scissors } from 'lucide-react';
+import { Calendar, Save, X, Trash2, Clock, CheckCircle, Circle, Link as LinkIcon, AlertTriangle, FileText, Lightbulb, CheckSquare, BookOpen, Pin, ArrowRightFromLine, ExternalLink, Scissors, ArrowLeft, ChevronRight } from 'lucide-react';
 
 interface EditorProps {
   initialCard?: Card;
@@ -19,6 +19,8 @@ interface EditorProps {
   onNavigate: (term: string, e?: React.MouseEvent) => void;
   onMoveToSide?: () => void;
   backlinks?: Card[];
+  navTrail?: { id: string; title: string }[];
+  onTrailJump?: (id: string) => void;
   onCreateLinkedCard?: (data: { title: string; body: string; type: CardType; stacks: string[] }) => void;
   onRequestClose?: () => void;
   onSwipeNavigate?: (direction: 'next' | 'prev') => void;
@@ -103,6 +105,8 @@ export const Editor = forwardRef<EditorHandle, EditorProps>(({
   onNavigate, 
   onMoveToSide,
   backlinks = [],
+  navTrail = [],
+  onTrailJump,
   onCreateLinkedCard,
   onRequestClose,
   onSwipeNavigate
@@ -1270,6 +1274,33 @@ export const Editor = forwardRef<EditorHandle, EditorProps>(({
       {mobileSplitButtonEl}
 
       <div ref={containerRef} className="modal-scroll-area flex-1 overflow-y-auto min-h-0 p-4 sm:p-6 pb-20">
+        {/* パンくず（移動履歴）：リンクで辿ってきたカード列。クリックでそのカードまで戻る */}
+        {navTrail.length > 0 && onTrailJump && (
+          <div className="flex items-center gap-1 mb-3 pr-24 overflow-x-auto whitespace-nowrap text-xs text-stone-400">
+            <button
+              onClick={() => onTrailJump(navTrail[navTrail.length - 1].id)}
+              className="flex items-center gap-0.5 shrink-0 px-1.5 py-1 rounded bg-stone-100 hover:bg-stone-200 text-stone-500 hover:text-stone-700 transition-colors"
+            >
+              <ArrowLeft size={12} /> 戻る
+            </button>
+            {navTrail.map((crumb) => (
+              <span key={crumb.id} className="flex items-center gap-1 shrink-0">
+                <button
+                  onClick={() => onTrailJump(crumb.id)}
+                  className="max-w-[9rem] truncate hover:text-blue-600 hover:underline transition-colors"
+                  title={crumb.title}
+                >
+                  {crumb.title}
+                </button>
+                <ChevronRight size={12} className="text-stone-300 shrink-0" />
+              </span>
+            ))}
+            <span className="max-w-[9rem] truncate text-stone-700 font-medium" title={title}>
+              {title || 'タイトルなし'}
+            </span>
+          </div>
+        )}
+
         {/* Type & Date Header */}
         <div className="flex flex-col sm:flex-row sm:items-center gap-4 mb-4">
             <div className="flex gap-2">
@@ -1565,7 +1596,7 @@ export const Editor = forwardRef<EditorHandle, EditorProps>(({
             <h3 className="text-xs font-bold uppercase tracking-wider text-stone-400 mb-3 flex items-center gap-2">
               <LinkIcon size={14} /> Backlinks ({backlinksWithRelated.length})
             </h3>
-            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-2 gap-3">
+            <div className="grid grid-cols-2 lg:grid-cols-3 gap-2 sm:gap-3 items-stretch">
               {backlinksWithRelated.map(({ card, relatedLinks }) => (
                 <LinkCard
                   key={card.id}
@@ -1574,6 +1605,7 @@ export const Editor = forwardRef<EditorHandle, EditorProps>(({
                   relatedLinks={relatedLinks}
                   onClick={onNavigate}
                   currentCardTitle={initialCard?.title}
+                  dateFormat={dateFormat}
                 />
               ))}
             </div>
