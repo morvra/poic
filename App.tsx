@@ -747,10 +747,11 @@ export default function App() {
       if (['INPUT', 'TEXTAREA'].includes((e.target as HTMLElement).tagName)) return; 
 
       // ─────────────────────────────────────────────
-      // j / k / r : カードが開いているとき前後・ランダムに移動
+      // j / k / r / ← / → : カードが開いているとき前後・ランダムに移動
+      // （←→はモーダル外側の前後ボタンと同じ向き：←=前、→=次）
       // ─────────────────────────────────────────────
       const openCardId = activeModalCardId || activeSideCardId;
-      if ((e.key === 'j' || e.key === 'k' || e.key === 'r') && openCardId) {
+      if ((e.key === 'j' || e.key === 'k' || e.key === 'r' || e.key === 'ArrowRight' || e.key === 'ArrowLeft') && openCardId) {
         // 新規作成中・phantom カードでは移動しない
         if (openCardId.startsWith('new-') || openCardId.startsWith('phantom-')) return;
 
@@ -758,7 +759,7 @@ export default function App() {
 
         if (e.key === 'r') {
           navigateCard('random');
-        } else if (e.key === 'j') {
+        } else if (e.key === 'j' || e.key === 'ArrowRight') {
           navigateCard('next');
         } else {
           navigateCard('prev');
@@ -1432,18 +1433,18 @@ return (
                           <button
                               onClick={() => navigateCard('prev')}
                               disabled={!hasModalPrev}
-                              title="前のカード (k)"
+                              title="前のカード (k / ←)"
                               aria-label="前のカード"
-                              className={`absolute top-1/2 -translate-y-1/2 -left-14 z-10 w-11 h-11 rounded-full bg-white border border-stone-300 shadow-md items-center justify-center text-stone-600 hover:bg-stone-100 hover:text-stone-900 transition-colors disabled:opacity-40 disabled:cursor-default disabled:hover:bg-white disabled:hover:text-stone-600 ${activeSideCard ? 'hidden xl:flex' : 'hidden lg:flex'}`}
+                              className={`absolute top-1/2 -translate-y-1/2 -left-20 z-10 w-11 h-11 rounded-full bg-white border border-stone-300 shadow-md items-center justify-center text-stone-600 hover:bg-stone-100 hover:text-stone-900 transition-colors disabled:opacity-40 disabled:cursor-default disabled:hover:bg-white disabled:hover:text-stone-600 ${activeSideCard ? 'hidden 2xl:flex' : 'hidden lg:flex'}`}
                           >
                               <ChevronLeft size={22} />
                           </button>
                           <button
                               onClick={() => navigateCard('next')}
                               disabled={!hasModalNext}
-                              title="次のカード (j)"
+                              title="次のカード (j / →)"
                               aria-label="次のカード"
-                              className={`absolute top-1/2 -translate-y-1/2 -right-14 z-10 w-11 h-11 rounded-full bg-white border border-stone-300 shadow-md items-center justify-center text-stone-600 hover:bg-stone-100 hover:text-stone-900 transition-colors disabled:opacity-40 disabled:cursor-default disabled:hover:bg-white disabled:hover:text-stone-600 ${activeSideCard ? 'hidden xl:flex' : 'hidden lg:flex'}`}
+                              className={`absolute top-1/2 -translate-y-1/2 -right-20 z-10 w-11 h-11 rounded-full bg-white border border-stone-300 shadow-md items-center justify-center text-stone-600 hover:bg-stone-100 hover:text-stone-900 transition-colors disabled:opacity-40 disabled:cursor-default disabled:hover:bg-white disabled:hover:text-stone-600 ${activeSideCard ? 'hidden 2xl:flex' : 'hidden lg:flex'}`}
                           >
                               <ChevronRight size={22} />
                           </button>
