@@ -32,7 +32,9 @@ import {
   Pin,
   ArrowRightFromLine,
   Pencil,
-  Check
+  Check,
+  ChevronLeft,
+  ChevronRight
 } from 'lucide-react';
 
 // Enhanced initial data with 10 varied cards
@@ -279,6 +281,14 @@ export default function App() {
 
       return { pinnedCards: pinned, unpinnedCards: unpinned };
   }, [filteredCards]);
+
+  // モーダル外側の前後移動ボタン用（navigateCard と同じ並び順・移動可否）
+  const modalNavOrdered = [...pinnedCards, ...unpinnedCards];
+  const modalNavIndex = activeModalCardId ? modalNavOrdered.findIndex(c => c.id === activeModalCardId) : -1;
+  const canModalNav = !!activeModalCard && modalNavIndex >= 0
+    && !activeModalCardId?.startsWith('new-') && !activeModalCardId?.startsWith('phantom-');
+  const hasModalPrev = modalNavIndex > 0;
+  const hasModalNext = modalNavIndex >= 0 && modalNavIndex < modalNavOrdered.length - 1;
 
   const gtdGroups = useMemo(() => {
     if (viewMode !== 'GTD') return null;
@@ -1416,7 +1426,30 @@ return (
                   right: activeSideCard ? '500px' : '0'
               }}
           >
-              <div className="w-full max-w-2xl h-auto max-h-[90vh] flex flex-col overflow-hidden animate-in zoom-in-95 duration-200 shadow-2xl bg-paper pointer-events-auto">
+              <div className="relative w-full max-w-2xl">
+                  {canModalNav && (
+                      <>
+                          <button
+                              onClick={() => navigateCard('prev')}
+                              disabled={!hasModalPrev}
+                              title="前のカード (k)"
+                              aria-label="前のカード"
+                              className={`absolute top-1/2 -translate-y-1/2 -left-14 z-10 w-11 h-11 rounded-full bg-white border border-stone-300 shadow-md items-center justify-center text-stone-600 hover:bg-stone-100 hover:text-stone-900 transition-colors disabled:opacity-40 disabled:cursor-default disabled:hover:bg-white disabled:hover:text-stone-600 ${activeSideCard ? 'hidden xl:flex' : 'hidden lg:flex'}`}
+                          >
+                              <ChevronLeft size={22} />
+                          </button>
+                          <button
+                              onClick={() => navigateCard('next')}
+                              disabled={!hasModalNext}
+                              title="次のカード (j)"
+                              aria-label="次のカード"
+                              className={`absolute top-1/2 -translate-y-1/2 -right-14 z-10 w-11 h-11 rounded-full bg-white border border-stone-300 shadow-md items-center justify-center text-stone-600 hover:bg-stone-100 hover:text-stone-900 transition-colors disabled:opacity-40 disabled:cursor-default disabled:hover:bg-white disabled:hover:text-stone-600 ${activeSideCard ? 'hidden xl:flex' : 'hidden lg:flex'}`}
+                          >
+                              <ChevronRight size={22} />
+                          </button>
+                      </>
+                  )}
+              <div className="w-full h-auto max-h-[90vh] flex flex-col overflow-hidden animate-in zoom-in-95 duration-200 shadow-2xl bg-paper pointer-events-auto">
                   <Editor 
                     ref={modalEditorRef}
                     initialCard={activeModalCard}
@@ -1439,6 +1472,7 @@ return (
                     onRequestClose={handleCloseModal}
                     onSwipeNavigate={(direction) => navigateCard(direction)}
                 />
+              </div>
               </div>
           </div>
       )}
