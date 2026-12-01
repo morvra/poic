@@ -17,7 +17,7 @@ import {
   Filter,
   Menu,
   X,
-  Shuffle,
+  Dices,
   Home,
   Copy,
   MousePointerClick as SelectIcon,
@@ -1677,7 +1677,7 @@ return (
                                   title="ランダムにカードを表示" 
                                   className="text-stone-500 hover:text-stone-800 hover:bg-stone-300/50 p-2 rounded-full transition-colors"
                               >
-                                  <Shuffle size={20} />
+                                  <Dices size={20} />
                               </button>
                               
                               <button 
@@ -1791,7 +1791,7 @@ return (
                                           <RefreshCw size={24} className={isSyncing ? 'animate-spin' : ''} />
                                       </button>
                                   <button onClick={handleRandomCard} className="col-start-4 flex items-center justify-center justify-self-center w-12 h-12 rounded-full text-stone-600 active:bg-stone-400/20 transition-colors" aria-label="ランダムにカードを表示">
-                                          <Shuffle size={24} />
+                                          <Dices size={24} />
                                       </button>
                                       <button onClick={handleToggleSelection} className="col-start-5 flex items-center justify-center justify-self-center w-12 h-12 rounded-full text-stone-600 active:bg-stone-400/20 transition-colors" aria-label="複数選択">
                                           <SelectIcon size={24} />

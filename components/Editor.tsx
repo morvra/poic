@@ -552,6 +552,9 @@ export const Editor = forwardRef<EditorHandle, EditorProps>(({
   // カーソル位置・選択範囲の最新値（折りたたまれたカーソルも含む）。保存の往復で initialCard が
   // 差し替わったときの復元に使う。
   const caretRef = useRef<{ start: number; end: number } | null>(null);
+  // IME変換中は、変換文字列（下線表示）が textarea の選択範囲として見えるため、
+  // 選択と誤認して分割ボタンを出さないよう、変換中は選択の同期を止める。
+  const isComposingRef = useRef(false);
   // エディタが最後に props から取り込んだ内容／保存として送った内容のスナップショット。
   // initialCard がこれと一致する場合は自分の自動保存が往復して戻ってきただけ（エコー）なので、
   // 取り込み直しもカーソル復元もしない。IME変換中は caretRef が変換開始位置のまま古くなることがあり、
@@ -570,6 +573,7 @@ export const Editor = forwardRef<EditorHandle, EditorProps>(({
   // iOS Safari では textarea の select イベントがタッチ選択で安定して発火しないため、
   // 複数のイベントと selectionchange から拾う。値が変わったときだけ setState する。
   const syncSelectionRange = useCallback(() => {
+    if (isComposingRef.current) return;
     const ta = bodyRef.current;
     if (!ta) return;
     const s = ta.selectionStart;
@@ -1479,7 +1483,16 @@ export const Editor = forwardRef<EditorHandle, EditorProps>(({
                         onTouchEnd={syncSelectionRange}
                         onClick={syncSelectionRange}
                         onInput={syncSelectionRange}
-                        onCompositionEnd={syncSelectionRange}
+                        onCompositionStart={() => {
+                            isComposingRef.current = true;
+                            selectionRangeRef.current = null;
+                            setSelectionRange(null);
+                            setSplitBtnTop(null);
+                        }}
+                        onCompositionEnd={() => {
+                            isComposingRef.current = false;
+                            syncSelectionRange();
+                        }}
                         className="block w-full min-h-[150px] resize-none border-none focus:outline-none bg-transparent text-[17px] font-sans leading-relaxed text-ink/90 placeholder-stone-300 overflow-hidden"
                         placeholder="内容を入力... (Alt+T: タイムスタンプ, [[ : リンク)"
                         value={body}
