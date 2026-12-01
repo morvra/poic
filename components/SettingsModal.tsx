@@ -1,5 +1,5 @@
-import React from 'react';
-import { X, Settings } from 'lucide-react';
+import React, { useState } from 'react';
+import { X, Settings, Trash2 } from 'lucide-react';
 import { formatTimestampByPattern } from '../utils';
 
 interface SettingsModalProps {
@@ -7,14 +7,20 @@ interface SettingsModalProps {
   onClose: () => void;
   dateFormat: string;
   onDateFormatChange: (format: string) => void;
+  cardCount: number;
+  onDeleteAllCards: () => void;
 }
 
 export const SettingsModal: React.FC<SettingsModalProps> = ({ 
   isOpen, 
   onClose, 
   dateFormat, 
-  onDateFormatChange 
+  onDateFormatChange,
+  cardCount,
+  onDeleteAllCards
 }) => {
+  const [confirmingDeleteAll, setConfirmingDeleteAll] = useState(false);
+
   if (!isOpen) return null;
 
   const now = new Date();
@@ -61,6 +67,45 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
               <li><span className="font-bold text-stone-700">mm</span> &nbsp; : 分 (00-59)</li>
             </ul>
           </div>
+        </div>
+
+        <div className="mb-6 pt-6 border-t border-stone-200">
+          <label className="text-xs font-bold text-stone-400 uppercase block mb-3">データ管理</label>
+          <p className="text-xs text-stone-500 mb-3">現在のカード： {cardCount} 件</p>
+
+          {!confirmingDeleteAll ? (
+            <button
+              onClick={() => setConfirmingDeleteAll(true)}
+              disabled={cardCount === 0}
+              className="w-full flex items-center justify-center gap-2 px-4 py-2 rounded-md border border-red-300 text-red-600 text-sm font-bold hover:bg-red-50 transition-colors disabled:opacity-40 disabled:hover:bg-transparent"
+            >
+              <Trash2 size={16} />
+              すべてのカードを削除
+            </button>
+          ) : (
+            <div className="bg-red-50 border border-red-200 rounded-md p-3">
+              <p className="text-sm font-bold text-red-700 mb-1">{cardCount} 件のカードをすべて削除します</p>
+              <p className="text-xs text-red-600 mb-3">この操作は元に戻せません。Dropboxに接続している場合は、同期時に削除が反映され、他のデバイスからも消えます。</p>
+              <div className="flex gap-2">
+                <button
+                  onClick={() => {
+                    onDeleteAllCards();
+                    setConfirmingDeleteAll(false);
+                    onClose();
+                  }}
+                  className="flex-1 px-4 py-2 rounded-md bg-red-600 text-white text-sm font-bold hover:bg-red-700 transition-colors"
+                >
+                  削除する
+                </button>
+                <button
+                  onClick={() => setConfirmingDeleteAll(false)}
+                  className="flex-1 px-4 py-2 rounded-md bg-white border border-stone-300 text-stone-600 text-sm font-bold hover:bg-stone-50 transition-colors"
+                >
+                  やめる
+                </button>
+              </div>
+            </div>
+          )}
         </div>
 
         <div className="flex justify-end">
