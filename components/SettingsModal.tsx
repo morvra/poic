@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { X, Settings, Trash2 } from 'lucide-react';
+import { X, Settings, Trash2, Download, RotateCcw } from 'lucide-react';
 import { formatTimestampByPattern } from '../utils';
 
 interface SettingsModalProps {
@@ -9,6 +9,10 @@ interface SettingsModalProps {
   onDateFormatChange: (format: string) => void;
   cardCount: number;
   onDeleteAllCards: () => void;
+  onExportCards: () => void;
+  onResetLocalData: () => void;
+  isDropboxConnected: boolean;
+  pendingChanges: number;
 }
 
 export const SettingsModal: React.FC<SettingsModalProps> = ({ 
@@ -17,9 +21,14 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
   dateFormat, 
   onDateFormatChange,
   cardCount,
-  onDeleteAllCards
+  onDeleteAllCards,
+  onExportCards,
+  onResetLocalData,
+  isDropboxConnected,
+  pendingChanges
 }) => {
   const [confirmingDeleteAll, setConfirmingDeleteAll] = useState(false);
+  const [confirmingReset, setConfirmingReset] = useState(false);
 
   if (!isOpen) return null;
 
@@ -73,9 +82,52 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
           <label className="text-xs font-bold text-stone-400 uppercase block mb-3">データ管理</label>
           <p className="text-xs text-stone-500 mb-3">現在のカード： {cardCount} 件</p>
 
+          <button
+            onClick={onExportCards}
+            disabled={cardCount === 0}
+            className="w-full flex items-center justify-center gap-2 px-4 py-2 rounded-md border border-stone-300 text-stone-700 text-sm font-bold hover:bg-stone-50 transition-colors disabled:opacity-40 disabled:hover:bg-transparent mb-2"
+          >
+            <Download size={16} />
+            カードをエクスポート
+          </button>
+          <p className="text-[11px] text-stone-400 mb-4">全カードを JSON ファイルで保存します。削除前のバックアップ用。</p>
+
+          {!confirmingReset ? (
+            <button
+              onClick={() => { setConfirmingReset(true); setConfirmingDeleteAll(false); }}
+              className="w-full flex items-center justify-center gap-2 px-4 py-2 rounded-md border border-stone-300 text-stone-700 text-sm font-bold hover:bg-stone-50 transition-colors mb-4"
+            >
+              <RotateCcw size={16} />
+              このデバイスのデータを初期化
+            </button>
+          ) : (
+            <div className="bg-amber-50 border border-amber-200 rounded-md p-3 mb-4">
+              <p className="text-sm font-bold text-amber-800 mb-1">このデバイスのデータを初期化します</p>
+              {isDropboxConnected ? (
+                <p className="text-xs text-amber-700 mb-3">このデバイスに保存されたカードデータを消去し、Dropboxから取り直します。Dropbox側のカードは消えません。{pendingChanges > 0 && `未送信の変更が ${pendingChanges} 件あります。初期化すると失われます。`}</p>
+              ) : (
+                <p className="text-xs text-amber-700 mb-3">Dropboxに接続していないため、取り直す先がありません。初期化するとカードはすべて消えます。</p>
+              )}
+              <div className="flex gap-2">
+                <button
+                  onClick={() => { onResetLocalData(); }}
+                  className="flex-1 px-4 py-2 rounded-md bg-amber-600 text-white text-sm font-bold hover:bg-amber-700 transition-colors"
+                >
+                  初期化する
+                </button>
+                <button
+                  onClick={() => setConfirmingReset(false)}
+                  className="flex-1 px-4 py-2 rounded-md bg-white border border-stone-300 text-stone-600 text-sm font-bold hover:bg-stone-50 transition-colors"
+                >
+                  やめる
+                </button>
+              </div>
+            </div>
+          )}
+
           {!confirmingDeleteAll ? (
             <button
-              onClick={() => setConfirmingDeleteAll(true)}
+              onClick={() => { setConfirmingDeleteAll(true); setConfirmingReset(false); }}
               disabled={cardCount === 0}
               className="w-full flex items-center justify-center gap-2 px-4 py-2 rounded-md border border-red-300 text-red-600 text-sm font-bold hover:bg-red-50 transition-colors disabled:opacity-40 disabled:hover:bg-transparent"
             >
