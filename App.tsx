@@ -1753,29 +1753,25 @@ return (
                   
                   {!isSelectionMode && !activeModalCardId && (<button onClick={openNewCardEditor} className="fixed bottom-6 right-6 z-40 bg-stone-800 hover:bg-stone-900 text-white p-4 rounded-full shadow-xl hover:shadow-2xl transition-all hover:scale-105 active:scale-95 hidden md:flex items-center justify-center" style={{ right: activeSideCard ? 'calc(500px + 1.5rem)' : '1.5rem' }}><Plus size={24} /></button>)}
 
-                  {/* スマホ用ボトムメニューバー（画面上部に届きにくい操作を下部に集約） */}
+                  {/* スマホ用ボトムメニューバー（画面上部に届きにくい操作を下部に集約）
+                      iOSのホームバーと被らないよう、画面端から浮かせた丸いピル型・アイコンのみ */}
                   {!isSelectionMode && !activeModalCardId && (
-                      <nav className="md:hidden fixed bottom-0 inset-x-0 z-30 bg-paper/95 backdrop-blur-md border-t border-stone-300/70 shadow-[0_-2px_12px_rgba(28,25,23,0.08)]" style={{ paddingBottom: 'env(safe-area-inset-bottom)' }}>
-                          <div className="grid grid-cols-5">
-                              <button onClick={handleScrollToTop} className="flex flex-col items-center justify-center gap-1 py-2 text-stone-600 active:bg-stone-300/50 transition-colors" aria-label="画面上部までスクロール">
+                      <nav className="md:hidden fixed inset-x-4 z-30 rounded-full bg-paper/85 backdrop-blur-xl border border-stone-300/60 shadow-[0_10px_30px_rgba(28,25,23,0.25)]" style={{ bottom: 'calc(env(safe-area-inset-bottom) + 10px)' }}>
+                          <div className="grid grid-cols-5 px-1.5 py-1.5">
+                              <button onClick={handleScrollToTop} className="flex items-center justify-center py-2.5 rounded-full text-stone-600 active:bg-stone-400/20 transition-colors" aria-label="画面上部までスクロール">
                                   <ArrowUp size={22} />
-                                  <span className="text-[10px] font-medium leading-none">トップ</span>
                               </button>
-                              <button onClick={(e) => isDropboxConnected ? handleManualSync(e.shiftKey) : handleConnectDropbox()} disabled={isSyncing} className="flex flex-col items-center justify-center gap-1 py-2 text-stone-600 active:bg-stone-300/50 transition-colors disabled:opacity-50" aria-label="同期">
+                              <button onClick={(e) => isDropboxConnected ? handleManualSync(e.shiftKey) : handleConnectDropbox()} disabled={isSyncing} className="flex items-center justify-center py-2.5 rounded-full text-stone-600 active:bg-stone-400/20 transition-colors disabled:opacity-50" aria-label="同期">
                                   <RefreshCw size={22} className={isSyncing ? 'animate-spin' : ''} />
-                                  <span className="text-[10px] font-medium leading-none">同期</span>
                               </button>
-                              <button onClick={handleRandomCard} className="flex flex-col items-center justify-center gap-1 py-2 text-stone-600 active:bg-stone-300/50 transition-colors" aria-label="ランダムにカードを表示">
+                              <button onClick={handleRandomCard} className="flex items-center justify-center py-2.5 rounded-full text-stone-600 active:bg-stone-400/20 transition-colors" aria-label="ランダムにカードを表示">
                                   <Shuffle size={22} />
-                                  <span className="text-[10px] font-medium leading-none">ランダム</span>
                               </button>
-                              <button onClick={handleToggleSelection} className="flex flex-col items-center justify-center gap-1 py-2 text-stone-600 active:bg-stone-300/50 transition-colors" aria-label="複数選択">
+                              <button onClick={handleToggleSelection} className="flex items-center justify-center py-2.5 rounded-full text-stone-600 active:bg-stone-400/20 transition-colors" aria-label="複数選択">
                                   <SelectIcon size={22} />
-                                  <span className="text-[10px] font-medium leading-none">選択</span>
                               </button>
-                              <button onClick={openNewCardEditor} className="flex flex-col items-center justify-center gap-1 py-2 text-stone-600 active:bg-stone-300/50 transition-colors" aria-label="新規カード">
-                                  <span className="bg-stone-800 text-white rounded-full p-1 flex items-center justify-center"><Plus size={16} /></span>
-                                  <span className="text-[10px] font-medium leading-none">新規</span>
+                              <button onClick={openNewCardEditor} className="flex items-center justify-center py-1.5 rounded-full active:bg-stone-400/20 transition-colors" aria-label="新規カード">
+                                  <span className="bg-stone-800 text-white rounded-full p-2 flex items-center justify-center"><Plus size={18} /></span>
                               </button>
                           </div>
                       </nav>
