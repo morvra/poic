@@ -34,7 +34,8 @@ import {
   Pencil,
   Check,
   ChevronLeft,
-  ChevronRight
+  ChevronRight,
+  ArrowUp
 } from 'lucide-react';
 
 // Enhanced initial data with 10 varied cards
@@ -1318,6 +1319,8 @@ export default function App() {
   };
 
   const handleToggleSelection = () => { setIsSelectionMode(!isSelectionMode); setSelectedCardIds(new Set()); setShowBatchDeleteConfirm(false); setShowBatchTagModal(false); };
+
+  const handleScrollToTop = () => { mainScrollRef.current?.scrollTo({ top: 0, behavior: 'smooth' }); };
   const handleSelectCard = (id: string) => { const newSelection = new Set(selectedCardIds); if (newSelection.has(id)) newSelection.delete(id); else newSelection.add(id); setSelectedCardIds(newSelection); };
   const handleClickDeleteSelected = () => { if (selectedCardIds.size === 0) return; setShowBatchDeleteConfirm(true); };
   const confirmBatchDelete = () => { const deletedIds = Array.from(selectedCardIds); setCards(cards.map(c => selectedCardIds.has(c.id) ? { ...c, isDeleted: true, deletedAt: Date.now(), updatedAt: Date.now() } : c)); if (deletedIds.length > 0) { setSyncMetadata(prev => ({ ...prev, localChanges: [...new Set([...prev.localChanges, ...deletedIds])] })); } setSelectedCardIds(new Set()); setIsSelectionMode(false); setShowBatchDeleteConfirm(false); };
@@ -1691,7 +1694,7 @@ return (
                       WebkitOverflowScrolling: 'touch'
                   }}
               >
-                  <div className="px-2 sm:px-6 w-full max-w-[1920px] mx-auto pb-20 pt-4">
+                  <div className="px-2 sm:px-6 w-full max-w-[1920px] mx-auto pb-28 md:pb-20 pt-4">
                       <div className="mb-4 flex items-center justify-between pl-2 border-l-4 border-stone-400">
                           <h2 className="text-xl font-serif font-bold text-stone-700 ml-3">{viewMode === 'All' && (searchQuery ? `検索: "${searchQuery}"` : 'Dock')}{viewMode === 'Stack' && `タグ: ${activeStack}`}{viewMode === 'Type' && `分類: ${activeType}`}{viewMode === 'GTD' && 'アクション'}</h2>
                           <div className="flex items-center gap-2">
@@ -1748,7 +1751,35 @@ return (
                       </div>
                   </div>
                   
-                  {!isSelectionMode && !activeModalCardId && (<button onClick={openNewCardEditor} className="fixed bottom-6 right-6 z-40 bg-stone-800 hover:bg-stone-900 text-white p-4 rounded-full shadow-xl hover:shadow-2xl transition-all hover:scale-105 active:scale-95 flex items-center justify-center" style={{ right: activeSideCard ? 'calc(500px + 1.5rem)' : '1.5rem' }}><Plus size={24} /></button>)}
+                  {!isSelectionMode && !activeModalCardId && (<button onClick={openNewCardEditor} className="fixed bottom-6 right-6 z-40 bg-stone-800 hover:bg-stone-900 text-white p-4 rounded-full shadow-xl hover:shadow-2xl transition-all hover:scale-105 active:scale-95 hidden md:flex items-center justify-center" style={{ right: activeSideCard ? 'calc(500px + 1.5rem)' : '1.5rem' }}><Plus size={24} /></button>)}
+
+                  {/* スマホ用ボトムメニューバー（画面上部に届きにくい操作を下部に集約） */}
+                  {!isSelectionMode && !activeModalCardId && (
+                      <nav className="md:hidden fixed bottom-0 inset-x-0 z-30 bg-paper/95 backdrop-blur-md border-t border-stone-300/70 shadow-[0_-2px_12px_rgba(28,25,23,0.08)]" style={{ paddingBottom: 'env(safe-area-inset-bottom)' }}>
+                          <div className="grid grid-cols-5">
+                              <button onClick={handleScrollToTop} className="flex flex-col items-center justify-center gap-1 py-2 text-stone-600 active:bg-stone-300/50 transition-colors" aria-label="画面上部までスクロール">
+                                  <ArrowUp size={22} />
+                                  <span className="text-[10px] font-medium leading-none">トップ</span>
+                              </button>
+                              <button onClick={(e) => isDropboxConnected ? handleManualSync(e.shiftKey) : handleConnectDropbox()} disabled={isSyncing} className="flex flex-col items-center justify-center gap-1 py-2 text-stone-600 active:bg-stone-300/50 transition-colors disabled:opacity-50" aria-label="同期">
+                                  <RefreshCw size={22} className={isSyncing ? 'animate-spin' : ''} />
+                                  <span className="text-[10px] font-medium leading-none">同期</span>
+                              </button>
+                              <button onClick={handleRandomCard} className="flex flex-col items-center justify-center gap-1 py-2 text-stone-600 active:bg-stone-300/50 transition-colors" aria-label="ランダムにカードを表示">
+                                  <Shuffle size={22} />
+                                  <span className="text-[10px] font-medium leading-none">ランダム</span>
+                              </button>
+                              <button onClick={handleToggleSelection} className="flex flex-col items-center justify-center gap-1 py-2 text-stone-600 active:bg-stone-300/50 transition-colors" aria-label="複数選択">
+                                  <SelectIcon size={22} />
+                                  <span className="text-[10px] font-medium leading-none">選択</span>
+                              </button>
+                              <button onClick={openNewCardEditor} className="flex flex-col items-center justify-center gap-1 py-2 text-stone-600 active:bg-stone-300/50 transition-colors" aria-label="新規カード">
+                                  <span className="bg-stone-800 text-white rounded-full p-1 flex items-center justify-center"><Plus size={16} /></span>
+                                  <span className="text-[10px] font-medium leading-none">新規</span>
+                              </button>
+                          </div>
+                      </nav>
+                  )}
               </div>
           </div>
 
