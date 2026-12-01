@@ -1783,21 +1783,25 @@ return (
                                   </button>
                               </div>
                           ) : (
-                              <div className="grid grid-cols-5 px-1.5 py-1.5">
-                                  <button onClick={handleScrollToTop} className="flex items-center justify-center h-11 rounded-full text-stone-600 active:bg-stone-400/20 transition-colors" aria-label="画面上部までスクロール">
-                                      <ArrowUp size={22} />
-                                  </button>
-                                  <button onClick={(e) => isDropboxConnected ? handleManualSync(e.shiftKey) : handleConnectDropbox()} disabled={isSyncing} className="flex items-center justify-center h-11 rounded-full text-stone-600 active:bg-stone-400/20 transition-colors disabled:opacity-50" aria-label="同期">
-                                      <RefreshCw size={22} className={isSyncing ? 'animate-spin' : ''} />
-                                  </button>
-                                  <button onClick={handleRandomCard} className="flex items-center justify-center h-11 rounded-full text-stone-600 active:bg-stone-400/20 transition-colors" aria-label="ランダムにカードを表示">
-                                      <Shuffle size={22} />
-                                  </button>
-                                  <button onClick={handleToggleSelection} className="flex items-center justify-center h-11 rounded-full text-stone-600 active:bg-stone-400/20 transition-colors" aria-label="複数選択">
-                                      <SelectIcon size={22} />
-                                  </button>
-                                  <button onClick={openNewCardEditor} className="flex items-center justify-center h-11 rounded-full active:bg-stone-400/20 transition-colors" aria-label="新規カード">
-                                      <span className="bg-stone-800 text-white rounded-full p-1.5 flex items-center justify-center"><Plus size={18} /></span>
+                              <div className="relative flex items-center justify-between px-1.5 py-1.5">
+                                  <div className="flex items-center">
+                                      <button onClick={handleScrollToTop} className="flex items-center justify-center w-11 h-11 rounded-full text-stone-600 active:bg-stone-400/20 transition-colors" aria-label="画面上部までスクロール">
+                                          <ArrowUp size={22} />
+                                      </button>
+                                      <button onClick={(e) => isDropboxConnected ? handleManualSync(e.shiftKey) : handleConnectDropbox()} disabled={isSyncing} className="flex items-center justify-center w-11 h-11 rounded-full text-stone-600 active:bg-stone-400/20 transition-colors disabled:opacity-50" aria-label="同期">
+                                          <RefreshCw size={22} className={isSyncing ? 'animate-spin' : ''} />
+                                      </button>
+                                  </div>
+                                  <div className="flex items-center">
+                                      <button onClick={handleRandomCard} className="flex items-center justify-center w-11 h-11 rounded-full text-stone-600 active:bg-stone-400/20 transition-colors" aria-label="ランダムにカードを表示">
+                                          <Shuffle size={22} />
+                                      </button>
+                                      <button onClick={handleToggleSelection} className="flex items-center justify-center w-11 h-11 rounded-full text-stone-600 active:bg-stone-400/20 transition-colors" aria-label="複数選択">
+                                          <SelectIcon size={22} />
+                                      </button>
+                                  </div>
+                                  <button onClick={openNewCardEditor} className="absolute left-1/2 -translate-x-1/2 -top-[15px] w-[54px] h-[54px] bg-paper bg-gradient-to-b from-white via-paper to-paper border border-t-[4px] border-t-blue-500 border-stone-300/70 shadow-[inset_0_1px_0_rgba(255,255,255,0.95),0_1px_3px_rgba(28,25,23,0.09),0_8px_20px_-6px_rgba(28,25,23,0.21),0_20px_40px_-16px_rgba(28,25,23,0.26)] flex items-center justify-center text-stone-800 active:brightness-95 transition" aria-label="新規カード">
+                                      <Plus size={26} strokeWidth={2.4} />
                                   </button>
                               </div>
                           )}
