@@ -1783,17 +1783,17 @@ return (
                                   </button>
                               </div>
                           ) : (
-                              <div className="relative grid grid-cols-4 px-1.5 py-2">
+                              <div className="relative grid grid-cols-5 px-1.5 py-2">
                                   <button onClick={handleScrollToTop} className="flex items-center justify-center justify-self-center w-12 h-12 rounded-full text-stone-600 active:bg-stone-400/20 transition-colors" aria-label="画面上部までスクロール">
                                           <ArrowUp size={24} />
                                       </button>
                                       <button onClick={(e) => isDropboxConnected ? handleManualSync(e.shiftKey) : handleConnectDropbox()} disabled={isSyncing} className="flex items-center justify-center justify-self-center w-12 h-12 rounded-full text-stone-600 active:bg-stone-400/20 transition-colors disabled:opacity-50" aria-label="同期">
                                           <RefreshCw size={24} className={isSyncing ? 'animate-spin' : ''} />
                                       </button>
-                                  <button onClick={handleRandomCard} className="flex items-center justify-center justify-self-center w-12 h-12 rounded-full text-stone-600 active:bg-stone-400/20 transition-colors" aria-label="ランダムにカードを表示">
+                                  <button onClick={handleRandomCard} className="col-start-4 flex items-center justify-center justify-self-center w-12 h-12 rounded-full text-stone-600 active:bg-stone-400/20 transition-colors" aria-label="ランダムにカードを表示">
                                           <Shuffle size={24} />
                                       </button>
-                                      <button onClick={handleToggleSelection} className="flex items-center justify-center justify-self-center w-12 h-12 rounded-full text-stone-600 active:bg-stone-400/20 transition-colors" aria-label="複数選択">
+                                      <button onClick={handleToggleSelection} className="col-start-5 flex items-center justify-center justify-self-center w-12 h-12 rounded-full text-stone-600 active:bg-stone-400/20 transition-colors" aria-label="複数選択">
                                           <SelectIcon size={24} />
                                       </button>
                                   <button onClick={openNewCardEditor} className="absolute left-1/2 -translate-x-1/2 -top-4 w-[60px] h-[60px] bg-paper bg-gradient-to-b from-white via-paper to-paper border border-t-[4px] border-t-blue-500 border-stone-300/70 shadow-[inset_0_1px_0_rgba(255,255,255,0.95),0_1px_3px_rgba(28,25,23,0.09),0_8px_20px_-6px_rgba(28,25,23,0.21),0_20px_40px_-16px_rgba(28,25,23,0.26)] flex items-center justify-center text-stone-800 active:brightness-95 transition" aria-label="新規カード">
