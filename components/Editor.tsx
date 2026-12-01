@@ -413,6 +413,15 @@ export const Editor = forwardRef<EditorHandle, EditorProps>(({
       const prevId = prevCardIdRef.current;
 
       if (initialCard) {
+          // 自分の自動保存のエコー（内容がスナップショットと完全一致）なら取り込み直さない。
+          // 状態もカーソルもエディタ側が最新の正なので、ここで復元すると古い caretRef の位置へ跳ぶ。
+          const incoming = snapshotOfCard(initialCard);
+          if (isSameSnapshot(appliedSnapshotRef.current, incoming)) {
+              prevCardIdRef.current = currentId;
+              return;
+          }
+          appliedSnapshotRef.current = incoming;
+
           // 復元に使うカーソル位置・選択範囲は caretRef（選択のたびに同期される直前の値）から取る。
           // ここで DOM から読み直すと、再レンダーで textarea の value が差し替わった際に
           // ブラウザが選択を末尾に倒した後の位置を拾ってしまう。
@@ -510,6 +519,22 @@ export const Editor = forwardRef<EditorHandle, EditorProps>(({
     const stackList = stacks.split(',').map(s => s.trim()).filter(s => s.length > 0);
     const createdTimestamp = new Date(createdAt).getTime();
     
+    // 送った内容をスナップショットに記録し、保存の往復で戻ってきた initialCard を
+    // エコーとして判別できるようにする（initialCard 取り込み effect 側で使用）。
+    if (initialCard?.id) {
+      appliedSnapshotRef.current = {
+        id: initialCard.id,
+        title,
+        body: effectiveBody,
+        type,
+        dueDate: dueTimestamp,
+        stacks: [...stackList].sort(),
+        completed: type === CardType.GTD ? completed : false,
+        isPinned,
+        createdAt: createdTimestamp
+      };
+    }
+
     onSave({
       id: initialCard?.id,
       title,
@@ -527,6 +552,20 @@ export const Editor = forwardRef<EditorHandle, EditorProps>(({
   // カーソル位置・選択範囲の最新値（折りたたまれたカーソルも含む）。保存の往復で initialCard が
   // 差し替わったときの復元に使う。
   const caretRef = useRef<{ start: number; end: number } | null>(null);
+  // エディタが最後に props から取り込んだ内容／保存として送った内容のスナップショット。
+  // initialCard がこれと一致する場合は自分の自動保存が往復して戻ってきただけ（エコー）なので、
+  // 取り込み直しもカーソル復元もしない。IME変換中は caretRef が変換開始位置のまま古くなることがあり、
+  // エコーのたびに復元するとカーソルが入力前の位置へ跳んでしまうため。
+  type AppliedSnapshot = { id: string; title: string; body: string; type: CardType; dueDate?: number; stacks: string[]; completed: boolean; isPinned: boolean | number; createdAt: number };
+  const appliedSnapshotRef = useRef<AppliedSnapshot | null>(null);
+  const snapshotOfCard = (c: Card): AppliedSnapshot => ({
+    id: c.id, title: c.title, body: c.body, type: c.type, dueDate: c.dueDate,
+    stacks: [...(c.stacks || [])].sort(), completed: c.completed || false, isPinned: c.isPinned, createdAt: c.createdAt
+  });
+  const isSameSnapshot = (a: AppliedSnapshot | null, b: AppliedSnapshot) =>
+    !!a && a.id === b.id && a.title === b.title && a.body === b.body && a.type === b.type &&
+    a.dueDate === b.dueDate && a.completed === b.completed && a.isPinned === b.isPinned &&
+    a.createdAt === b.createdAt && JSON.stringify(a.stacks) === JSON.stringify(b.stacks);
   // テキストエリアの選択範囲を state に同期する。
   // iOS Safari では textarea の select イベントがタッチ選択で安定して発火しないため、
   // 複数のイベントと selectionchange から拾う。値が変わったときだけ setState する。
@@ -1439,6 +1478,8 @@ export const Editor = forwardRef<EditorHandle, EditorProps>(({
                         onMouseUp={syncSelectionRange}
                         onTouchEnd={syncSelectionRange}
                         onClick={syncSelectionRange}
+                        onInput={syncSelectionRange}
+                        onCompositionEnd={syncSelectionRange}
                         className="block w-full min-h-[150px] resize-none border-none focus:outline-none bg-transparent text-[17px] font-sans leading-relaxed text-ink/90 placeholder-stone-300 overflow-hidden"
                         placeholder="内容を入力... (Alt+T: タイムスタンプ, [[ : リンク)"
                         value={body}
