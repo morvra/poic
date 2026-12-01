@@ -20,7 +20,7 @@ import {
   Shuffle,
   Home,
   Copy,
-  CheckSquare as SelectIcon,
+  MousePointerClick as SelectIcon,
   Trash2,
   Square,
   AlertTriangle,
@@ -1763,7 +1763,7 @@ return (
                       iOSのホームバーと被らないよう、画面端から浮かせた丸いピル型・アイコンのみ。
                       複数選択モードでは選択用ボタンに切り替わる */}
                   {!activeModalCardId && (
-                      <nav className="md:hidden fixed inset-x-4 z-30 rounded-full bg-paper/85 backdrop-blur-xl border border-stone-300/60 shadow-[0_10px_30px_rgba(28,25,23,0.25)]" style={{ bottom: 'calc(env(safe-area-inset-bottom) + 10px)' }}>
+                      <nav className="md:hidden fixed inset-x-4 z-30 rounded-full bg-paper/85 backdrop-blur-xl border border-stone-300/60 shadow-[0_10px_30px_rgba(28,25,23,0.25)]" style={{ bottom: 'calc(env(safe-area-inset-bottom) + 18px)' }}>
                           {isSelectionMode ? (
                               <div className="grid grid-cols-5 px-1.5 py-1.5">
                                   <button onClick={handleToggleSelection} className="flex items-center justify-center py-2.5 rounded-full text-stone-600 active:bg-stone-400/20 transition-colors" aria-label="選択をキャンセル">
