@@ -1766,38 +1766,38 @@ return (
                       <nav className="md:hidden fixed inset-x-4 z-30 rounded-full bg-paper/85 backdrop-blur-xl border border-stone-300/60 shadow-[0_10px_30px_rgba(28,25,23,0.25)]" style={{ bottom: 'calc(env(safe-area-inset-bottom) + 18px)' }}>
                           {isSelectionMode ? (
                               <div className="grid grid-cols-5 px-1.5 py-1.5">
-                                  <button onClick={handleToggleSelection} className="flex items-center justify-center py-2.5 rounded-full text-stone-600 active:bg-stone-400/20 transition-colors" aria-label="選択をキャンセル">
+                                  <button onClick={handleToggleSelection} className="flex items-center justify-center h-11 rounded-full text-stone-600 active:bg-stone-400/20 transition-colors" aria-label="選択をキャンセル">
                                       <X size={22} />
                                   </button>
-                                  <button onClick={handleSelectAll} className={`flex items-center justify-center py-2.5 rounded-full transition-colors active:bg-stone-400/20 ${filteredCards.length > 0 && filteredCards.every(c => selectedCardIds.has(c.id)) ? 'bg-blue-100 text-blue-600' : 'text-stone-600'}`} aria-label="全選択">
+                                  <button onClick={handleSelectAll} className={`flex items-center justify-center h-11 rounded-full transition-colors active:bg-stone-400/20 ${filteredCards.length > 0 && filteredCards.every(c => selectedCardIds.has(c.id)) ? 'bg-blue-100 text-blue-600' : 'text-stone-600'}`} aria-label="全選択">
                                       <CheckCheck size={22} />
                                   </button>
-                                  <div className="flex items-center justify-center text-sm font-bold text-stone-700">
+                                  <div className="flex items-center justify-center h-11 text-sm font-bold text-stone-700">
                                       {selectedCardIds.size}件
                                   </div>
-                                  <button onClick={() => setShowBatchTagModal(true)} disabled={selectedCardIds.size === 0} className="flex items-center justify-center py-2.5 rounded-full text-stone-600 active:bg-stone-400/20 transition-colors disabled:opacity-40" aria-label="タグ管理">
+                                  <button onClick={() => setShowBatchTagModal(true)} disabled={selectedCardIds.size === 0} className="flex items-center justify-center h-11 rounded-full text-stone-600 active:bg-stone-400/20 transition-colors disabled:opacity-40" aria-label="タグ管理">
                                       <Tag size={22} />
                                   </button>
-                                  <button onClick={handleClickDeleteSelected} disabled={selectedCardIds.size === 0} className="flex items-center justify-center py-2.5 rounded-full text-red-600 active:bg-red-100 transition-colors disabled:opacity-40" aria-label="選択したカードを削除">
+                                  <button onClick={handleClickDeleteSelected} disabled={selectedCardIds.size === 0} className="flex items-center justify-center h-11 rounded-full text-red-600 active:bg-red-100 transition-colors disabled:opacity-40" aria-label="選択したカードを削除">
                                       <Trash2 size={22} />
                                   </button>
                               </div>
                           ) : (
                               <div className="grid grid-cols-5 px-1.5 py-1.5">
-                                  <button onClick={handleScrollToTop} className="flex items-center justify-center py-2.5 rounded-full text-stone-600 active:bg-stone-400/20 transition-colors" aria-label="画面上部までスクロール">
+                                  <button onClick={handleScrollToTop} className="flex items-center justify-center h-11 rounded-full text-stone-600 active:bg-stone-400/20 transition-colors" aria-label="画面上部までスクロール">
                                       <ArrowUp size={22} />
                                   </button>
-                                  <button onClick={(e) => isDropboxConnected ? handleManualSync(e.shiftKey) : handleConnectDropbox()} disabled={isSyncing} className="flex items-center justify-center py-2.5 rounded-full text-stone-600 active:bg-stone-400/20 transition-colors disabled:opacity-50" aria-label="同期">
+                                  <button onClick={(e) => isDropboxConnected ? handleManualSync(e.shiftKey) : handleConnectDropbox()} disabled={isSyncing} className="flex items-center justify-center h-11 rounded-full text-stone-600 active:bg-stone-400/20 transition-colors disabled:opacity-50" aria-label="同期">
                                       <RefreshCw size={22} className={isSyncing ? 'animate-spin' : ''} />
                                   </button>
-                                  <button onClick={handleRandomCard} className="flex items-center justify-center py-2.5 rounded-full text-stone-600 active:bg-stone-400/20 transition-colors" aria-label="ランダムにカードを表示">
+                                  <button onClick={handleRandomCard} className="flex items-center justify-center h-11 rounded-full text-stone-600 active:bg-stone-400/20 transition-colors" aria-label="ランダムにカードを表示">
                                       <Shuffle size={22} />
                                   </button>
-                                  <button onClick={handleToggleSelection} className="flex items-center justify-center py-2.5 rounded-full text-stone-600 active:bg-stone-400/20 transition-colors" aria-label="複数選択">
+                                  <button onClick={handleToggleSelection} className="flex items-center justify-center h-11 rounded-full text-stone-600 active:bg-stone-400/20 transition-colors" aria-label="複数選択">
                                       <SelectIcon size={22} />
                                   </button>
-                                  <button onClick={openNewCardEditor} className="flex items-center justify-center py-1.5 rounded-full active:bg-stone-400/20 transition-colors" aria-label="新規カード">
-                                      <span className="bg-stone-800 text-white rounded-full p-2 flex items-center justify-center"><Plus size={18} /></span>
+                                  <button onClick={openNewCardEditor} className="flex items-center justify-center h-11 rounded-full active:bg-stone-400/20 transition-colors" aria-label="新規カード">
+                                      <span className="bg-stone-800 text-white rounded-full p-1.5 flex items-center justify-center"><Plus size={18} /></span>
                                   </button>
                               </div>
                           )}
