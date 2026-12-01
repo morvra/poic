@@ -34,15 +34,25 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
 
   const now = new Date();
 
+  // 閉じる時は確認パネルの状態も戻す（次に開いた時に確認画面から始まらないように）
+  const handleClose = () => {
+    setConfirmingDeleteAll(false);
+    setConfirmingReset(false);
+    onClose();
+  };
+
   return (
-    <div className="fixed inset-0 z-[80] flex items-center justify-center p-4 bg-stone-900/20 backdrop-blur-[1px]">
-      <div className="bg-white p-6 rounded-lg shadow-xl max-w-sm w-full border border-stone-200 animate-in zoom-in-95 duration-200">
+    <div
+      className="fixed inset-0 z-[80] flex items-center justify-center p-4 bg-stone-900/20 backdrop-blur-[1px]"
+      onMouseDown={(e) => { if (e.target === e.currentTarget) handleClose(); }}
+    >
+      <div className="bg-white p-6 rounded-lg shadow-xl max-w-sm w-full max-h-[calc(100dvh-2rem)] overflow-y-auto border border-stone-200 animate-in zoom-in-95 duration-200">
         <div className="flex justify-between items-center mb-6">
           <h3 className="text-lg font-bold text-stone-800 flex items-center gap-2">
             <Settings size={20} />
             設定
           </h3>
-          <button onClick={onClose} className="text-stone-400 hover:text-stone-600">
+          <button onClick={handleClose} className="text-stone-400 hover:text-stone-600">
             <X size={20} />
           </button>
         </div>
@@ -142,8 +152,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                 <button
                   onClick={() => {
                     onDeleteAllCards();
-                    setConfirmingDeleteAll(false);
-                    onClose();
+                    handleClose();
                   }}
                   className="flex-1 px-4 py-2 rounded-md bg-red-600 text-white text-sm font-bold hover:bg-red-700 transition-colors"
                 >
@@ -162,7 +171,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
 
         <div className="flex justify-end">
           <button 
-            onClick={onClose}
+            onClick={handleClose}
             className="px-4 py-2 rounded-md bg-stone-800 text-white hover:bg-stone-900 font-medium transition-colors"
           >
             完了
