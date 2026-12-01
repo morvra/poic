@@ -1550,7 +1550,7 @@ return (
           {/* 左側のメイン領域 */}
           <div className={`flex flex-col overflow-hidden transition-all duration-200 ${activeSideCard ? 'flex-1' : 'w-full'} relative`}>
               {/* ヘッダー - 左側領域専用 */}
-              <header className={`flex-shrink-0 bg-stone-200/95 backdrop-blur-md px-4 sm:px-6 py-4 flex items-center justify-between shadow-sm z-10 border-b border-stone-300/30 ${activeModalCard ? 'blur-sm pointer-events-none select-none' : ''}`}>
+              <header className={`flex-shrink-0 bg-stone-200/95 backdrop-blur-md px-4 sm:px-6 h-[78px] md:h-[70px] pt-[26px] pb-3 md:pt-4 md:pb-4 flex items-center justify-between shadow-sm z-10 border-b border-stone-300/30 ${activeModalCard ? 'blur-sm pointer-events-none select-none' : ''}`}>
                   {isSelectionMode ? (
                       // 複数選択モード時のヘッダー
                       <>
