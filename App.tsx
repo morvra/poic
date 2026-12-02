@@ -890,8 +890,12 @@ export default function App() {
   };
   
   // --- Dropbox Helpers ---
+  // 最後にダウンロード同期を試みた時刻。復帰時の自動同期の間引き（5分）に使う。
+  const lastDownloadAtRef = useRef(0);
+
   const syncDownload = async (forceFullSync: boolean = false) => { 
-    setIsSyncing(true); 
+    setIsSyncing(true);
+    lastDownloadAtRef.current = Date.now();
     try {
       if (forceFullSync) {
         await resetDropboxCursor();
@@ -1018,6 +1022,27 @@ export default function App() {
       setIsSyncing(false);
     }
   };
+
+  // 画面復帰時の自動ダウンロード。タブ/アプリ切り替えのたびに走らないよう、
+  // 最後のダウンロードから5分以上経っている時だけ差分同期する。
+  // PWA（iOS）では visibilitychange が復帰の合図として安定して発火し、
+  // プロセスが殺されていた場合は再起動時の初期同期が代わりを務める。
+  const syncDownloadRef = useRef(syncDownload);
+  syncDownloadRef.current = syncDownload;
+  const isSyncingRef = useRef(false);
+  useEffect(() => { isSyncingRef.current = isSyncing; }, [isSyncing]);
+  useEffect(() => {
+    if (!isDropboxConnected) return;
+    const AUTO_DOWNLOAD_INTERVAL = 5 * 60 * 1000;
+    const handler = () => {
+      if (document.visibilityState !== 'visible') return;
+      if (isSyncingRef.current) return;
+      if (Date.now() - lastDownloadAtRef.current < AUTO_DOWNLOAD_INTERVAL) return;
+      syncDownloadRef.current();
+    };
+    document.addEventListener('visibilitychange', handler);
+    return () => document.removeEventListener('visibilitychange', handler);
+  }, [isDropboxConnected]);
 
   const handleConnectDropbox = () => { initiateAuth(); };
   const handleDisconnectDropbox = () => { logout(); setIsDropboxConnected(false); setDropboxToken(null); };
