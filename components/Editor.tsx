@@ -213,27 +213,26 @@ export const Editor = forwardRef<EditorHandle, EditorProps>(({
     const inTitles = new Set(inCards.map(c => c.title));
     const outSet = new Set(outTitles);
 
-    type Tile = { card: Card; direction: 'out' | 'in' | 'mutual' | null; via?: string };
+    type Tile = { card?: Card; title: string; direction: 'out' | 'in' | 'mutual' | null; via?: string };
     const hop1: Tile[] = [];
     const hop1Titles = new Set<string>();
 
-    // 外向き（本文の出現順。相互リンクはここに含めて⇄印を付ける）
+    // 外向き（本文の出現順。相互リンクはここに含めて⇄印を付ける。ファントムはcard無しで含める）
     for (const t of outTitles) {
       const card = byTitle.get(t);
-      if (!card) continue; // ファントムはタイルにしない（Cosense形式）
-      hop1.push({ card, direction: inTitles.has(t) ? 'mutual' : 'out' });
+      hop1.push({ card, title: t, direction: card && inTitles.has(t) ? 'mutual' : 'out' });
       hop1Titles.add(t);
     }
     // 内向きのみ
     for (const c of inCards) {
       if (outSet.has(c.title)) continue;
-      hop1.push({ card: c, direction: 'in' });
+      hop1.push({ card: c, title: c.title, direction: 'in' });
       hop1Titles.add(c.title);
     }
 
     // 2hop: 1hopカードを経由して届くカード（リンクグラフ上の距離2、双方向）
     const viaMap = new Map<string, { card: Card; count: number; via: string }>();
-    for (const mid of hop1.map(t => t.card)) {
+    for (const mid of hop1.flatMap(t => (t.card ? [t.card] : []))) {
       const neighbors = new Set<string>(linksOf(mid));
       const esc = mid.title.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
       const re = new RegExp(`\\[\\[${esc}\\]\\]`, 'i');
@@ -252,7 +251,7 @@ export const Editor = forwardRef<EditorHandle, EditorProps>(({
     const hop2: Tile[] = Array.from(viaMap.values())
       .sort((a, b) => b.count - a.count)
       .slice(0, 12)
-      .map(v => ({ card: v.card, direction: null, via: v.via }));
+      .map(v => ({ card: v.card, title: v.card.title, direction: null, via: v.via }));
 
     return { hop1, hop2 };
   }, [outgoingLinks, backlinks, allCards, initialCard?.title]);
@@ -1641,18 +1640,21 @@ export const Editor = forwardRef<EditorHandle, EditorProps>(({
             <div className="grid grid-cols-2 lg:grid-cols-3 gap-2 sm:gap-3 items-stretch">
               {relatedTiles.hop1.map(t => (
                 <RelatedTile
-                  key={t.card.id}
+                  key={t.title}
                   card={t.card}
+                  title={t.title}
                   hop={1}
                   direction={t.direction}
+                  mentionTarget={initialCard?.title}
                   onClick={onNavigate}
                   dateFormat={dateFormat}
                 />
               ))}
               {relatedTiles.hop2.map(t => (
                 <RelatedTile
-                  key={t.card.id}
+                  key={t.title}
                   card={t.card}
+                  title={t.title}
                   hop={2}
                   direction={null}
                   via={t.via}

@@ -1,15 +1,17 @@
 import React from 'react';
 import { Card, CardType } from '../types';
 import { formatTimestampByPattern, shortenDateFormat } from '../utils';
-import { Clock, FileText, Lightbulb, CheckSquare, BookOpen, ArrowDownLeft, ArrowLeftRight } from 'lucide-react';
+import { Clock, FileText, Lightbulb, CheckSquare, BookOpen, ArrowDownLeft, ArrowLeftRight, Plus } from 'lucide-react';
 
 export type LinkDirection = 'out' | 'in' | 'mutual' | null;
 
 interface RelatedTileProps {
-  card: Card;
+  card?: Card; // undefined の場合はファントム（未作成カードへのリンク）
+  title: string;
   hop: 1 | 2;
   direction: LinkDirection; // hop1のみ: out=無印 / in=incoming / mutual=相互
   via?: string; // hop2のみ: 経由した1hopカードのタイトル
+  mentionTarget?: string; // 内向き・相互の場合、このタイトルへの言及箇所をスニペットにする
   onClick: (cardTitle: string, e?: React.MouseEvent) => void;
   dateFormat: string;
 }
@@ -47,17 +49,55 @@ const getOpeningSnippet = (body: string) => {
   return cleaned.slice(0, 160);
 };
 
+// 言及箇所のスニペット（対象タイトルへの [[リンク]] の前後。[[ ]] は言及点として残す）
+const getMentionSnippet = (body: string, target: string) => {
+  const cleaned = body.replace(/!\[.*?\]\(https?:\/\/[^\)]+\)/g, '');
+  const escaped = target.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+  const regex = new RegExp(`(.{0,50}\\[\\[${escaped}\\]\\].{0,50})`, 'i');
+  const match = cleaned.match(regex);
+  return match ? match[1] : null;
+};
+
 // Cosense形式の関連タイル（ページのミニチュア）。
 // 1hopは通常のカード意匠＋右下に方向マーカー、2hopは一段軽い意匠で via 表示。
 export const RelatedTile: React.FC<RelatedTileProps> = ({
   card,
+  title,
   hop,
   direction,
   via,
+  mentionTarget,
   onClick,
   dateFormat
 }) => {
-  const snippet = getOpeningSnippet(card.body);
+  // ファントム: 破線のゴーストタイル
+  if (!card) {
+    return (
+      <div
+        className="relative w-full h-full bg-stone-50/60 border border-dashed border-stone-300 overflow-hidden cursor-pointer hover:bg-stone-100/70 transition-colors"
+        onClick={(e) => onClick(title, e)}
+      >
+        <div className="p-2 flex flex-col h-full">
+          <div className="mb-1.5 py-1">
+            <h4 className="font-bold text-stone-500 text-sm sm:text-[13px] leading-tight line-clamp-2 break-words">
+              <span className="inline-flex items-center align-[-4px] bg-stone-200/70 text-stone-500 px-1 sm:px-1.5 py-0.5 rounded mr-1.5">
+                <Plus size={16} />
+              </span>
+              {title}
+            </h4>
+          </div>
+          <div className="text-[11px] text-stone-400 leading-none mt-auto">
+            未作成
+          </div>
+        </div>
+      </div>
+    );
+  }
+
+  // 内向き・相互は言及箇所、外向きと2hopは冒頭をスニペットにする
+  const snippet = (mentionTarget && direction !== 'out'
+    ? getMentionSnippet(card.body, mentionTarget) ?? getOpeningSnippet(card.body)
+    : getOpeningSnippet(card.body));
 
   if (hop === 2) {
     return (
