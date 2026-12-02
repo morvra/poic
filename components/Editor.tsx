@@ -145,6 +145,9 @@ export const Editor = forwardRef<EditorHandle, EditorProps>(({
   const isMouseDownRef = useRef(false); 
   const savedScrollTop = useRef<number | null>(null);
   const prevCardIdRef = useRef<string | undefined>(initialCard?.id);
+  // バックリンク経由の遷移で「言及箇所へスクロール」するための保留情報と、遷移後スクロールの実施済みカード
+  const pendingMentionRef = useRef<{ cardId: string; title: string; at: number } | null>(null);
+  const scrollHandledRef = useRef<string | undefined>(undefined);
 
   // 外部から強制保存・クローズを呼び出せるようにする
   useImperativeHandle(ref, () => ({
@@ -468,6 +471,55 @@ export const Editor = forwardRef<EditorHandle, EditorProps>(({
       
       prevCardIdRef.current = currentId;
   }, [initialCard?.id, initialCard]);
+
+  // カード遷移後のスクロール位置を確定させる。本文stateが新しいカードに追いついた時点で実施。
+  // 基本は先頭。バックリンク（内向き/相互タイル）経由なら、遷移先の本文にある言及箇所（[[自カード]]）へ。
+  // iOSでは慣性スクロールの継続や表示位置の復元で1回の設定が上書きされることがあるため、
+  // 短い間隔で数回設定し直す（ユーザーがスクロールを始めたら中断する）。
+  useEffect(() => {
+      const id = initialCard?.id;
+      if (!id || scrollHandledRef.current === id) return;
+      if (body !== initialCard.body || title !== initialCard.title) return;
+      scrollHandledRef.current = id;
+
+      const pending = pendingMentionRef.current;
+      const mentionTitle = pending && pending.cardId === id && Date.now() - pending.at < 3000 ? pending.title : null;
+      pendingMentionRef.current = null;
+
+      const container = containerRef.current;
+      if (!container) return;
+
+      const applyScroll = () => {
+          const c = containerRef.current;
+          if (!c) return;
+          if (mentionTitle && readViewRef.current) {
+              const spans = readViewRef.current.querySelectorAll('span') as NodeListOf<HTMLElement>;
+              const target = Array.from(spans).find(
+                  el => el.textContent?.trim() === `[[${mentionTitle}]]`
+              );
+              if (target) {
+                  const delta = target.getBoundingClientRect().top - c.getBoundingClientRect().top - 72;
+                  c.scrollTop = Math.max(0, c.scrollTop + delta);
+                  return;
+              }
+          }
+          c.scrollTop = 0;
+      };
+
+      applyScroll();
+      const raf = requestAnimationFrame(applyScroll);
+      const timers = [window.setTimeout(applyScroll, 60), window.setTimeout(applyScroll, 180)];
+      const cancel = () => {
+          cancelAnimationFrame(raf);
+          timers.forEach(t => window.clearTimeout(t));
+      };
+      container.addEventListener('touchstart', cancel, { once: true, passive: true });
+      container.addEventListener('wheel', cancel, { once: true, passive: true });
+      return () => {
+          container.removeEventListener('touchstart', cancel);
+          container.removeEventListener('wheel', cancel);
+      };
+  });
 
   useEffect(() => {
       if (saveTimeoutRef.current) clearTimeout(saveTimeoutRef.current);
@@ -1655,7 +1707,13 @@ export const Editor = forwardRef<EditorHandle, EditorProps>(({
                     title={t.title}
                     direction={t.direction}
                     mentionTarget={initialCard?.title}
-                    onClick={onNavigate}
+                    onClick={(term, e) => {
+                      // バックリンク（内向き/相互）経由の遷移では、遷移先で自カードへの言及箇所へスクロールさせる
+                      if ((t.direction === 'in' || t.direction === 'mutual') && t.card && initialCard?.title) {
+                        pendingMentionRef.current = { cardId: t.card.id, title: initialCard.title, at: Date.now() };
+                      }
+                      onNavigate(term, e);
+                    }}
                   />
                 ))}
               </div>
