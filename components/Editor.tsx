@@ -4,7 +4,7 @@ import { Card, CardType } from '../types';
 import { formatTimeShort, formatTimestampByPattern, parseTitleAsLink } from '../utils';
 import { CardRenderer } from './CardRenderer';
 import { LinkCard } from './LinkCard';
-import { LinkItem } from './LinkItem';
+import { OutgoingLinkCard } from './OutgoingLinkCard';
 import { Calendar, Save, X, Trash2, Clock, CheckCircle, Circle, Link as LinkIcon, AlertTriangle, FileText, Lightbulb, CheckSquare, BookOpen, Pin, ArrowRightFromLine, ExternalLink, Scissors, ArrowLeft, ChevronRight } from 'lucide-react';
 
 interface EditorProps {
@@ -199,36 +199,12 @@ export const Editor = forwardRef<EditorHandle, EditorProps>(({
     ));
   }, [body]);
 
-  // 各outgoingLinkについて、関連するカードタイトルを集約
-  const outgoingLinksWithRelated = useMemo(() => {
-    return outgoingLinks.map(link => {
-      const linkedCard = allCards.find(c => !c.isDeleted && c.title === link);
-      
-      if (!linkedCard) {
-        return { title: link, relatedLinks: [] };
-      }
-
-      // このカードが参照しているカード（参照先）
-      const linkMatches = linkedCard.body.match(/\[\[([^\]]+)\]\]/g) || [];
-      const outgoing = Array.from(new Set(
-        linkMatches.map(match => match.slice(2, -2))
-      ));
-
-      // このカードを参照しているカード（参照元）
-      const escapedTitle = linkedCard.title.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
-      const regex = new RegExp(`\\[\\[${escapedTitle}\\]\\]`, 'i');
-      const incoming = allCards
-        .filter(c => !c.isDeleted && c.id !== linkedCard.id && regex.test(c.body))
-        .map(c => c.title);
-
-      // 参照先と参照元を統合（重複除去）
-      const allRelated = Array.from(new Set([...outgoing, ...incoming]));
-
-      return {
-        title: link,
-        relatedLinks: allRelated
-      };
-    });
+  // 各outgoingLinkを実在カードに解決する（無ければファントムとして扱う）
+  const outgoingResolved = useMemo(() => {
+    return outgoingLinks.map(link => ({
+      title: link,
+      card: allCards.find(c => !c.isDeleted && c.title === link)
+    }));
   }, [outgoingLinks, allCards]);
 
   // 各backlinkについて、関連するカードタイトルを集約
@@ -1635,20 +1611,20 @@ export const Editor = forwardRef<EditorHandle, EditorProps>(({
             )}
         </div>
 
-        {/* Links Section（アコーディオンリスト形式） */}
-        {outgoingLinksWithRelated.length > 0 && (
+        {/* Links Section（短いカード形式。ファントムはゴーストカード） */}
+        {outgoingResolved.length > 0 && (
           <div className="mt-4 pt-4 border-t border-stone-200">
             <h3 className="text-xs font-bold uppercase tracking-wider text-stone-400 mb-3 flex items-center gap-2">
-              <LinkIcon size={14} /> Links ({outgoingLinksWithRelated.length})
+              <LinkIcon size={14} /> Links ({outgoingResolved.length})
             </h3>
-            <div className="bg-white border border-stone-200 rounded-md overflow-hidden">
-              {outgoingLinksWithRelated.map(({ title: linkTitle, relatedLinks }) => (
-                <LinkItem
+            <div className="grid grid-cols-2 lg:grid-cols-3 gap-2 sm:gap-3 items-stretch">
+              {outgoingResolved.map(({ title: linkTitle, card }) => (
+                <OutgoingLinkCard
                   key={linkTitle}
                   title={linkTitle}
-                  relatedLinks={relatedLinks}
-                  onNavigate={onNavigate}
-                  currentCardTitle={initialCard?.title}
+                  card={card}
+                  onClick={onNavigate}
+                  dateFormat={dateFormat}
                 />
               ))}
             </div>
