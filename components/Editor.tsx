@@ -4,7 +4,7 @@ import { Card, CardType } from '../types';
 import { formatTimeShort, formatTimestampByPattern, parseTitleAsLink } from '../utils';
 import { CardRenderer } from './CardRenderer';
 import { RelatedTile } from './RelatedTile';
-import { Calendar, Save, X, Trash2, Clock, CheckCircle, Circle, AlertTriangle, FileText, Lightbulb, CheckSquare, BookOpen, Pin, ArrowRightFromLine, ExternalLink, Scissors, ArrowLeft, ChevronRight } from 'lucide-react';
+import { Calendar, Save, X, Trash2, Clock, CheckCircle, Circle, AlertTriangle, FileText, Lightbulb, CheckSquare, BookOpen, Pin, ArrowRightFromLine, ExternalLink, Scissors, ArrowLeft, ChevronRight, Link2 } from 'lucide-react';
 
 interface EditorProps {
   initialCard?: Card;
@@ -198,7 +198,17 @@ export const Editor = forwardRef<EditorHandle, EditorProps>(({
     ));
   }, [body]);
 
-  // 関連タイル（Cosense形式）: 1hop（外向き・内向き・相互）と2hopを算出する
+  // 2hopグループの展開状態と、折りたたみ上限（画面3行分）を決める列数の判定
+  const [expandedGroups, setExpandedGroups] = useState<Set<string>>(new Set());
+  const [isLgScreen, setIsLgScreen] = useState<boolean>(() => typeof window !== 'undefined' && window.matchMedia('(min-width: 1024px)').matches);
+  useEffect(() => {
+    const mq = window.matchMedia('(min-width: 1024px)');
+    const onChange = (e: MediaQueryListEvent) => setIsLgScreen(e.matches);
+    mq.addEventListener('change', onChange);
+    return () => mq.removeEventListener('change', onChange);
+  }, []);
+
+  // 関連タイル（Cosense形式）: 1hop（外向き・内向き・相互）と、2hop（中間カードごとのグループ）を算出する
   const relatedTiles = useMemo(() => {
     const selfTitle = initialCard?.title;
     const activeCards = allCards.filter(c => !c.isDeleted);
@@ -213,7 +223,7 @@ export const Editor = forwardRef<EditorHandle, EditorProps>(({
     const inTitles = new Set(inCards.map(c => c.title));
     const outSet = new Set(outTitles);
 
-    type Tile = { card?: Card; title: string; direction: 'out' | 'in' | 'mutual' | null; via?: string };
+    type Tile = { card?: Card; title: string; direction: 'out' | 'in' | 'mutual' | null };
     const hop1: Tile[] = [];
     const hop1Titles = new Set<string>();
 
@@ -230,8 +240,10 @@ export const Editor = forwardRef<EditorHandle, EditorProps>(({
       hop1Titles.add(c.title);
     }
 
-    // 2hop: 1hopカードを経由して届くカード（リンクグラフ上の距離2、双方向）
-    const viaMap = new Map<string, { card: Card; count: number; via: string }>();
+    // 2hop: 中間カード（1hop）ごとにグループ化する（リンクグラフ上の距離2、双方向）。
+    // 対象カードは最初に届いたグループにだけ出す（Cosense式の重複なし）
+    const groups: { mid: Card; tiles: Card[] }[] = [];
+    const assigned = new Set<string>();
     for (const mid of hop1.flatMap(t => (t.card ? [t.card] : []))) {
       const neighbors = new Set<string>(linksOf(mid));
       const esc = mid.title.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
@@ -239,21 +251,18 @@ export const Editor = forwardRef<EditorHandle, EditorProps>(({
       for (const c of activeCards) {
         if (re.test(c.body)) neighbors.add(c.title);
       }
+      const tiles: Card[] = [];
       for (const t of neighbors) {
-        if (t === selfTitle || hop1Titles.has(t)) continue;
+        if (t === selfTitle || hop1Titles.has(t) || assigned.has(t)) continue;
         const card = byTitle.get(t);
         if (!card) continue;
-        const cur = viaMap.get(t);
-        if (cur) cur.count += 1;
-        else viaMap.set(t, { card, count: 1, via: mid.title });
+        assigned.add(t);
+        tiles.push(card);
       }
+      if (tiles.length > 0) groups.push({ mid, tiles });
     }
-    const hop2: Tile[] = Array.from(viaMap.values())
-      .sort((a, b) => b.count - a.count)
-      .slice(0, 12)
-      .map(v => ({ card: v.card, title: v.card.title, direction: null, via: v.via }));
 
-    return { hop1, hop2 };
+    return { hop1, groups };
   }, [outgoingLinks, backlinks, allCards, initialCard?.title]);
   
   useEffect(() => {
@@ -1634,35 +1643,64 @@ export const Editor = forwardRef<EditorHandle, EditorProps>(({
             )}
         </div>
 
-        {/* 関連タイル（Cosense形式: 1hop+2hopのミニチュアを流す。方向は右下のマーカーで示す） */}
-        {(relatedTiles.hop1.length > 0 || relatedTiles.hop2.length > 0) && (
+        {/* 関連タイル（Cosense形式: 1hopのミニチュアを流し、2hopは中間カードごとのグループ。見出しは中間カードへの小さなタイトルリンク、グループ内は画面3行分まで） */}
+        {(relatedTiles.hop1.length > 0 || relatedTiles.groups.length > 0) && (
           <div className="mt-4 pt-6 border-t border-stone-200">
-            <div className="grid grid-cols-2 lg:grid-cols-3 gap-2 sm:gap-3 items-stretch">
-              {relatedTiles.hop1.map(t => (
-                <RelatedTile
-                  key={t.title}
-                  card={t.card}
-                  title={t.title}
-                  hop={1}
-                  direction={t.direction}
-                  mentionTarget={initialCard?.title}
-                  onClick={onNavigate}
-                  dateFormat={dateFormat}
-                />
-              ))}
-              {relatedTiles.hop2.map(t => (
-                <RelatedTile
-                  key={t.title}
-                  card={t.card}
-                  title={t.title}
-                  hop={2}
-                  direction={null}
-                  via={t.via}
-                  onClick={onNavigate}
-                  dateFormat={dateFormat}
-                />
-              ))}
-            </div>
+            {relatedTiles.hop1.length > 0 && (
+              <div className="grid grid-cols-2 lg:grid-cols-3 gap-2 sm:gap-3 items-stretch">
+                {relatedTiles.hop1.map(t => (
+                  <RelatedTile
+                    key={t.title}
+                    card={t.card}
+                    title={t.title}
+                    direction={t.direction}
+                    mentionTarget={initialCard?.title}
+                    onClick={onNavigate}
+                  />
+                ))}
+              </div>
+            )}
+            {relatedTiles.groups.map(g => {
+              const limit = (isLgScreen ? 3 : 2) * 3; // 画面3行分（モバイル2列×3 / PC3列×3）
+              const expanded = expandedGroups.has(g.mid.title);
+              const visible = expanded ? g.tiles : g.tiles.slice(0, limit);
+              return (
+                <div key={g.mid.id} className="mt-5">
+                  <button
+                    type="button"
+                    onClick={(e) => onNavigate(g.mid.title, e)}
+                    className="flex items-center gap-1.5 text-[13px] font-medium text-stone-500 hover:text-stone-700 hover:underline mb-2 max-w-full"
+                  >
+                    <Link2 size={13} className="shrink-0" />
+                    <span className="truncate">{g.mid.title}</span>
+                  </button>
+                  <div className="grid grid-cols-2 lg:grid-cols-3 gap-2 sm:gap-3 items-stretch">
+                    {visible.map(c => (
+                      <RelatedTile
+                        key={c.id}
+                        card={c}
+                        title={c.title}
+                        direction={null}
+                        onClick={onNavigate}
+                      />
+                    ))}
+                  </div>
+                  {g.tiles.length > limit && (
+                    <button
+                      type="button"
+                      onClick={() => setExpandedGroups(prev => {
+                        const next = new Set(prev);
+                        if (next.has(g.mid.title)) next.delete(g.mid.title); else next.add(g.mid.title);
+                        return next;
+                      })}
+                      className="mt-2 text-xs text-stone-400 hover:text-stone-600 underline"
+                    >
+                      {expanded ? '折りたたむ' : `すべて表示（あと${g.tiles.length - limit}件）`}
+                    </button>
+                  )}
+                </div>
+              );
+            })}
           </div>
         )}
       </div>
