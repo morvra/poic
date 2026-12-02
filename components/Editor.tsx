@@ -3,9 +3,8 @@ import { createPortal } from 'react-dom';
 import { Card, CardType } from '../types';
 import { formatTimeShort, formatTimestampByPattern, parseTitleAsLink } from '../utils';
 import { CardRenderer } from './CardRenderer';
-import { LinkCard } from './LinkCard';
-import { OutgoingLinkCard } from './OutgoingLinkCard';
-import { Calendar, Save, X, Trash2, Clock, CheckCircle, Circle, Link as LinkIcon, AlertTriangle, FileText, Lightbulb, CheckSquare, BookOpen, Pin, ArrowRightFromLine, ExternalLink, Scissors, ArrowLeft, ChevronRight } from 'lucide-react';
+import { RelatedTile } from './RelatedTile';
+import { Calendar, Save, X, Trash2, Clock, CheckCircle, Circle, AlertTriangle, FileText, Lightbulb, CheckSquare, BookOpen, Pin, ArrowRightFromLine, ExternalLink, Scissors, ArrowLeft, ChevronRight } from 'lucide-react';
 
 interface EditorProps {
   initialCard?: Card;
@@ -199,39 +198,64 @@ export const Editor = forwardRef<EditorHandle, EditorProps>(({
     ));
   }, [body]);
 
-  // 各outgoingLinkを実在カードに解決する（無ければファントムとして扱う）
-  const outgoingResolved = useMemo(() => {
-    return outgoingLinks.map(link => ({
-      title: link,
-      card: allCards.find(c => !c.isDeleted && c.title === link)
-    }));
-  }, [outgoingLinks, allCards]);
+  // 関連タイル（Cosense形式）: 1hop（外向き・内向き・相互）と2hopを算出する
+  const relatedTiles = useMemo(() => {
+    const selfTitle = initialCard?.title;
+    const activeCards = allCards.filter(c => !c.isDeleted);
+    const byTitle: Map<string, Card> = new Map(activeCards.map(c => [c.title, c] as [string, Card]));
+    const linksOf = (card: Card) => {
+      const m = card.body.match(/\[\[([^\]]+)\]\]/g) || [];
+      return Array.from(new Set(m.map(x => x.slice(2, -2))));
+    };
 
-  // 各backlinkについて、関連するカードタイトルを集約
-  const backlinksWithRelated = useMemo(() => {
-    return backlinks.map(backlinkCard => {
-      // このカードが参照しているカード（参照先）
-      const linkMatches = backlinkCard.body.match(/\[\[([^\]]+)\]\]/g) || [];
-      const outgoing = Array.from(new Set(
-        linkMatches.map(match => match.slice(2, -2))
-      ));
+    const outTitles = outgoingLinks.filter(t => t !== selfTitle);
+    const inCards = backlinks.filter(c => c.title !== selfTitle);
+    const inTitles = new Set(inCards.map(c => c.title));
+    const outSet = new Set(outTitles);
 
-      // このカードを参照しているカード（参照元）
-      const escapedTitle = backlinkCard.title.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
-      const regex = new RegExp(`\\[\\[${escapedTitle}\\]\\]`, 'i');
-      const incoming = allCards
-        .filter(c => !c.isDeleted && c.id !== backlinkCard.id && regex.test(c.body))
-        .map(c => c.title);
+    type Tile = { card: Card; direction: 'out' | 'in' | 'mutual' | null; via?: string };
+    const hop1: Tile[] = [];
+    const hop1Titles = new Set<string>();
 
-      // 参照先と参照元を統合（重複除去）
-      const allRelated = Array.from(new Set([...outgoing, ...incoming]));
+    // 外向き（本文の出現順。相互リンクはここに含めて⇄印を付ける）
+    for (const t of outTitles) {
+      const card = byTitle.get(t);
+      if (!card) continue; // ファントムはタイルにしない（Cosense形式）
+      hop1.push({ card, direction: inTitles.has(t) ? 'mutual' : 'out' });
+      hop1Titles.add(t);
+    }
+    // 内向きのみ
+    for (const c of inCards) {
+      if (outSet.has(c.title)) continue;
+      hop1.push({ card: c, direction: 'in' });
+      hop1Titles.add(c.title);
+    }
 
-      return {
-        card: backlinkCard,
-        relatedLinks: allRelated
-      };
-    });
-  }, [backlinks, allCards]);
+    // 2hop: 1hopカードを経由して届くカード（リンクグラフ上の距離2、双方向）
+    const viaMap = new Map<string, { card: Card; count: number; via: string }>();
+    for (const mid of hop1.map(t => t.card)) {
+      const neighbors = new Set<string>(linksOf(mid));
+      const esc = mid.title.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+      const re = new RegExp(`\\[\\[${esc}\\]\\]`, 'i');
+      for (const c of activeCards) {
+        if (re.test(c.body)) neighbors.add(c.title);
+      }
+      for (const t of neighbors) {
+        if (t === selfTitle || hop1Titles.has(t)) continue;
+        const card = byTitle.get(t);
+        if (!card) continue;
+        const cur = viaMap.get(t);
+        if (cur) cur.count += 1;
+        else viaMap.set(t, { card, count: 1, via: mid.title });
+      }
+    }
+    const hop2: Tile[] = Array.from(viaMap.values())
+      .sort((a, b) => b.count - a.count)
+      .slice(0, 12)
+      .map(v => ({ card: v.card, direction: null, via: v.via }));
+
+    return { hop1, hop2 };
+  }, [outgoingLinks, backlinks, allCards, initialCard?.title]);
   
   useEffect(() => {
     if (containerRef.current) {
@@ -1611,41 +1635,28 @@ export const Editor = forwardRef<EditorHandle, EditorProps>(({
             )}
         </div>
 
-        {/* Links Section（短いカード形式。ファントムはゴーストカード） */}
-        {outgoingResolved.length > 0 && (
-          <div className="mt-4 pt-4 border-t border-stone-200">
-            <h3 className="text-xs font-bold uppercase tracking-wider text-stone-400 mb-3 flex items-center gap-2">
-              <LinkIcon size={14} /> Links ({outgoingResolved.length})
-            </h3>
+        {/* 関連タイル（Cosense形式: 1hop+2hopのミニチュアを流す。方向は右下のマーカーで示す） */}
+        {(relatedTiles.hop1.length > 0 || relatedTiles.hop2.length > 0) && (
+          <div className="mt-4 pt-6 border-t border-stone-200">
             <div className="grid grid-cols-2 lg:grid-cols-3 gap-2 sm:gap-3 items-stretch">
-              {outgoingResolved.map(({ title: linkTitle, card }) => (
-                <OutgoingLinkCard
-                  key={linkTitle}
-                  title={linkTitle}
-                  card={card}
+              {relatedTiles.hop1.map(t => (
+                <RelatedTile
+                  key={t.card.id}
+                  card={t.card}
+                  hop={1}
+                  direction={t.direction}
                   onClick={onNavigate}
                   dateFormat={dateFormat}
                 />
               ))}
-            </div>
-          </div>
-        )}
-
-        {/* Backlinks Section（カード形式 + 関連アコーディオン） */}
-        {backlinksWithRelated.length > 0 && (
-          <div className="mt-4 pt-6 border-t border-stone-200">
-            <h3 className="text-xs font-bold uppercase tracking-wider text-stone-400 mb-3 flex items-center gap-2">
-              <LinkIcon size={14} /> Backlinks ({backlinksWithRelated.length})
-            </h3>
-            <div className="grid grid-cols-2 lg:grid-cols-3 gap-2 sm:gap-3 items-stretch">
-              {backlinksWithRelated.map(({ card, relatedLinks }) => (
-                <LinkCard
-                  key={card.id}
-                  card={card}
-                  highlightTerm={initialCard?.title}
-                  relatedLinks={relatedLinks}
+              {relatedTiles.hop2.map(t => (
+                <RelatedTile
+                  key={t.card.id}
+                  card={t.card}
+                  hop={2}
+                  direction={null}
+                  via={t.via}
                   onClick={onNavigate}
-                  currentCardTitle={initialCard?.title}
                   dateFormat={dateFormat}
                 />
               ))}
