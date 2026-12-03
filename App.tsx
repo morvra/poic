@@ -1492,7 +1492,7 @@ export default function App() {
 
   if (isLoading) {
     return (
-      <div className="h-screen flex items-center justify-center bg-stone-200">
+      <div className="h-screen flex items-center justify-center">
         <div className="text-center">
           <div className="animate-spin rounded-full h-12 w-12 border-b-2 border-stone-800 mx-auto mb-4"></div>
           <p className="text-stone-600 font-medium">読み込み中...</p>
@@ -1502,7 +1502,7 @@ export default function App() {
   }
 
 return (
-    <div className="h-screen flex font-sans text-ink bg-stone-200 overflow-hidden">
+    <div className="h-screen flex font-sans text-ink overflow-hidden">
       
       {isSidebarOpen && <div className="fixed inset-0 bg-black/20 z-40 md:hidden backdrop-blur-sm" onClick={() => setIsSidebarOpen(false)} />}
       <SettingsModal isOpen={isSettingsOpen} onClose={() => setIsSettingsOpen(false)} dateFormat={dateFormat} onDateFormatChange={handleDateFormatChange} cardCount={stats.total} onDeleteAllCards={handleDeleteAllCards} onExportCards={handleExportCards} onResetLocalData={handleResetLocalData} isDropboxConnected={isDropboxConnected} pendingChanges={syncMetadata.localChanges.length} />
@@ -1769,12 +1769,9 @@ return (
               {/* メインスクロールエリア */}
               <div 
                   ref={mainScrollRef}
-                  className={`flex-1 overflow-y-scroll bg-stone-200 ${activeModalCard ? 'blur-sm pointer-events-none select-none' : ''}`}
+                  className={`flex-1 overflow-y-scroll ${activeModalCard ? 'blur-sm pointer-events-none select-none' : ''}`}
                   style={{ 
-                      WebkitOverflowScrolling: 'touch',
-                      // index.htmlのbodyにあるドット柄（デスク面）を一覧でも使う
-                      backgroundImage: 'radial-gradient(#d4d4d4 1px, transparent 1px)',
-                      backgroundSize: '20px 20px'
+                      WebkitOverflowScrolling: 'touch'
                   }}
               >
                   <div className="px-2 sm:px-6 w-full max-w-[1920px] mx-auto pb-28 md:pb-20 pt-4">
