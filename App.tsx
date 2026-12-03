@@ -1771,7 +1771,10 @@ return (
                   ref={mainScrollRef}
                   className={`flex-1 overflow-y-scroll bg-stone-200 ${activeModalCard ? 'blur-sm pointer-events-none select-none' : ''}`}
                   style={{ 
-                      WebkitOverflowScrolling: 'touch'
+                      WebkitOverflowScrolling: 'touch',
+                      // index.htmlのbodyにあるドット柄（デスク面）を一覧でも使う
+                      backgroundImage: 'radial-gradient(#d4d4d4 1px, transparent 1px)',
+                      backgroundSize: '20px 20px'
                   }}
               >
                   <div className="px-2 sm:px-6 w-full max-w-[1920px] mx-auto pb-28 md:pb-20 pt-4">
