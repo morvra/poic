@@ -1064,6 +1064,34 @@ export const Editor = forwardRef<EditorHandle, EditorProps>(({
     return { top: spanTop - element.scrollTop, left: spanLeft - element.scrollLeft };
   };
 
+  // プログラム側で本文を差し替えたとき（リストの自動継続など）の後処理。
+  // 通常入力と違い onChange が発火しないため高さの再計算が走らず、増えた行が
+  // overflow-hidden で見切れてしまう。手動で再計算し、キャレット行がコンテナの
+  // 表示範囲外にあれば見える位置までスクロールする。
+  const syncBodyAfterProgrammaticEdit = (caretPos: number) => {
+    requestAnimationFrame(() => {
+      const ta = bodyRef.current;
+      if (!ta) return;
+      const container = containerRef.current;
+      const scrollTop = container?.scrollTop || 0;
+      ta.style.height = 'auto';
+      ta.style.height = `${ta.scrollHeight}px`;
+      if (container) container.scrollTop = scrollTop;
+      ta.setSelectionRange(caretPos, caretPos);
+      if (container) {
+        const caretRect = getCaretClientRect(ta, caretPos);
+        if (caretRect) {
+          const containerRect = container.getBoundingClientRect();
+          if (caretRect.bottom > containerRect.bottom) {
+            container.scrollTop += caretRect.bottom - containerRect.bottom + 8;
+          } else if (caretRect.top < containerRect.top) {
+            container.scrollTop -= containerRect.top - caretRect.top + 8;
+          }
+        }
+      }
+    });
+  };
+
   const handleBodyChange = (e: React.ChangeEvent<HTMLTextAreaElement>) => {
       const val = e.target.value;
       setBody(val);
@@ -1613,12 +1641,7 @@ export const Editor = forwardRef<EditorHandle, EditorProps>(({
                                     if (currentLine.trim() === marker) {
                                         const newText = text.substring(0, currentLineStart) + text.substring(cursorPos);
                                         setBody(newText);
-                                        
-                                        requestAnimationFrame(() => {
-                                            if (bodyRef.current) {
-                                                bodyRef.current.setSelectionRange(currentLineStart, currentLineStart);
-                                            }
-                                        });
+                                        syncBodyAfterProgrammaticEdit(currentLineStart);
                                         return;
                                     }
                                     
@@ -1628,12 +1651,7 @@ export const Editor = forwardRef<EditorHandle, EditorProps>(({
                                     const newCursorPos = cursorPos + insertText.length;
                                     
                                     setBody(newText);
-                                    
-                                    requestAnimationFrame(() => {
-                                        if (bodyRef.current) {
-                                            bodyRef.current.setSelectionRange(newCursorPos, newCursorPos);
-                                        }
-                                    });
+                                    syncBodyAfterProgrammaticEdit(newCursorPos);
                                 }
                             }
                         }}
