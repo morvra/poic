@@ -4,7 +4,7 @@ import { Card, CardType } from '../types';
 import { formatTimeShort, formatTimestampByPattern, parseTitleAsLink } from '../utils';
 import { CardRenderer } from './CardRenderer';
 import { RelatedTile } from './RelatedTile';
-import { Calendar, Save, X, Trash2, Clock, CheckCircle, Circle, AlertTriangle, FileText, Lightbulb, CheckSquare, BookOpen, Pin, ArrowRightFromLine, ExternalLink, Scissors, ArrowLeft, ChevronRight, Link2 } from 'lucide-react';
+import { Calendar, Save, X, Trash2, Clock, CheckCircle, Circle, FileText, Lightbulb, CheckSquare, BookOpen, Pin, ArrowRightFromLine, ExternalLink, Scissors, ArrowLeft, ChevronRight, Link2 } from 'lucide-react';
 
 interface EditorProps {
   initialCard?: Card;
@@ -134,7 +134,10 @@ export const Editor = forwardRef<EditorHandle, EditorProps>(({
     return false;
   });
   const [initialCursorOffset, setInitialCursorOffset] = useState<number | null>(null);
-  const [showDeleteConfirm, setShowDeleteConfirm] = useState(false);
+  // 自動保存の状態表示用。pending=編集直後で未保存、saved=保存済み（時刻付き）
+  const [saveState, setSaveState] = useState<'idle' | 'pending' | 'saved'>('idle');
+  const [lastSavedAt, setLastSavedAt] = useState<number | null>(null);
+  const savePrimedCardIdRef = useRef<string | undefined>(undefined);
 
   const containerRef = useRef<HTMLDivElement>(null);
   const bodyRef = useRef<HTMLTextAreaElement>(null);
@@ -446,7 +449,8 @@ export const Editor = forwardRef<EditorHandle, EditorProps>(({
           setStacks(initialCard.stacks?.join(', ') || '');
           setCompleted(initialCard.completed || false);
           setIsPinned(initialCard.isPinned);
-          setShowDeleteConfirm(false);
+          setSaveState('idle');
+          setLastSavedAt(null);
           setSelectionRange(null);
           selectionRangeRef.current = null;
           setShowSplitForm(false);
@@ -524,6 +528,15 @@ export const Editor = forwardRef<EditorHandle, EditorProps>(({
   useEffect(() => {
       if (saveTimeoutRef.current) clearTimeout(saveTimeoutRef.current);
 
+      // カードを開いた直後（フィールド初期化）の発火では「編集中」にしない。
+      // 同じカードのままフィールドが変わった時だけ未保存として表示する。
+      const cardId = initialCard?.id;
+      const isExistingCard = !!cardId && !cardId.startsWith('new-') && !cardId.startsWith('phantom-');
+      if (isExistingCard && savePrimedCardIdRef.current === cardId) {
+          setSaveState('pending');
+      }
+      savePrimedCardIdRef.current = cardId;
+
       saveTimeoutRef.current = setTimeout(() => {
           handleAutoSave();
       }, 800);
@@ -568,6 +581,8 @@ export const Editor = forwardRef<EditorHandle, EditorProps>(({
             JSON.stringify(initialCard.stacks?.sort()) !== JSON.stringify(stackList.sort());
         
         if (!hasChanges) {
+            // 編集して元に戻した等、保存済み内容と一致している状態
+            setSaveState(prev => prev === 'pending' ? 'saved' : prev);
             return;
         }
     }
@@ -606,6 +621,8 @@ export const Editor = forwardRef<EditorHandle, EditorProps>(({
       completed: type === CardType.GTD ? completed : false,
       isPinned
     }, false);
+    setSaveState('saved');
+    setLastSavedAt(Date.now());
   };
 
   const selectionRangeRef = useRef<{ start: number; end: number } | null>(null);
@@ -1020,15 +1037,13 @@ export const Editor = forwardRef<EditorHandle, EditorProps>(({
         }
 
         // Escapeで閉じる
-        if (e.key === 'Escape' && !showDeleteConfirm) {
+        if (e.key === 'Escape') {
           handleClose();
-        } else if (e.key === 'Escape' && showDeleteConfirm) {
-            setShowDeleteConfirm(false);
         }
       };
       window.addEventListener('keydown', handleKeyDown);
       return () => window.removeEventListener('keydown', handleKeyDown);
-  }, [body, onCancel, showWikiSuggestions, showStackSuggestions, wikiSuggestions, wikiSuggestionIndex, stackSuggestions, stackSuggestionIndex, isEditingBody, showDeleteConfirm, title, type, dueDate, stacks, createdAt, completed, isPinned, initialCard?.id, onSave]);
+  }, [body, onCancel, showWikiSuggestions, showStackSuggestions, wikiSuggestions, wikiSuggestionIndex, stackSuggestions, stackSuggestionIndex, isEditingBody, title, type, dueDate, stacks, createdAt, completed, isPinned, initialCard?.id, onSave]);
 
   const insertTimestamp = () => {
     if (!bodyRef.current) return;
@@ -1227,11 +1242,8 @@ export const Editor = forwardRef<EditorHandle, EditorProps>(({
       setIsEditingBody(true);
   };
 
+  // 削除は確認なしで即実行し、App側の「元に戻す」スナックバーで取り消せるようにする
   const handleDeleteClick = () => {
-      setShowDeleteConfirm(true);
-  };
-
-  const confirmDelete = () => {
       if (initialCard?.id && onDelete) {
           onDelete(initialCard.id);
       }
@@ -1351,24 +1363,6 @@ export const Editor = forwardRef<EditorHandle, EditorProps>(({
   return (
     <div className={`bg-paper w-full max-w-full h-auto max-h-full flex flex-col shadow-none overflow-hidden relative border-t-[8px] ${TYPE_BORDER_COLOR[type]}`}>
       
-      {/* Delete Confirmation Overlay */}
-      {showDeleteConfirm && (
-          <div className="absolute inset-0 bg-stone-900/10 backdrop-blur-[1px] z-50 flex items-center justify-center p-4">
-              <div className="bg-white p-6 rounded-lg shadow-xl max-w-sm w-full border border-stone-200 animate-in zoom-in-95 duration-200">
-                  <div className="flex flex-col items-center text-center gap-3 mb-6">
-                      <div className="bg-red-100 p-3 rounded-full text-red-600">
-                          <AlertTriangle size={32} />
-                      </div>
-                      <h3 className="text-lg font-bold text-stone-800">カードを削除しますか？</h3>
-                  </div>
-                  <div className="flex gap-3">
-                      <button onClick={() => setShowDeleteConfirm(false)} className="flex-1 px-4 py-2 rounded-md bg-stone-100 text-stone-600 hover:bg-stone-200 font-medium transition-colors">キャンセル</button>
-                      <button onClick={confirmDelete} className="flex-1 px-4 py-2 rounded-md bg-red-600 text-white hover:bg-red-700 font-bold transition-colors shadow-sm">削除する</button>
-                  </div>
-              </div>
-          </div>
-      )}
-
       {/* Top Header Buttons */}
       <div className="absolute top-2 right-2 z-10 flex items-center gap-2">
            {onMoveToSide && initialCard?.id && (
@@ -1471,6 +1465,16 @@ export const Editor = forwardRef<EditorHandle, EditorProps>(({
                     className="bg-transparent border-none focus:ring-0 text-stone-500 text-xs font-mono p-0"
                 />
             </div>
+
+            {saveState !== 'idle' && (
+                <span className="text-[11px] text-stone-400 whitespace-nowrap" aria-live="polite">
+                    {saveState === 'pending'
+                        ? '編集中…'
+                        : lastSavedAt
+                            ? `保存済み ${new Date(lastSavedAt).toLocaleTimeString('ja-JP', { hour: '2-digit', minute: '2-digit' })}`
+                            : '保存済み'}
+                </span>
+            )}
         </div>
 
         {/* Title & Complete Toggle */}

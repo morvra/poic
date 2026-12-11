@@ -104,6 +104,16 @@ export default function App() {
   const [dropboxToken, setDropboxToken] = useState<string | null>(localStorage.getItem('dropbox_access_token'));
   const [isDropboxConnected, setIsDropboxConnected] = useState(isAuthenticated());
   const [isSyncing, setIsSyncing] = useState(false);
+  // 同期失敗の可視化用。失敗が解消するまで同期アイコンのバッジとサイドバーに残る
+  const [syncError, setSyncError] = useState<string | null>(null);
+  // 一時的な通知（同期結果・削除undo）。actionLabel がある時だけボタンを出す
+  const [toast, setToast] = useState<{ message: string; actionLabel?: string; onAction?: () => void } | null>(null);
+  const toastTimeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const showToast = useCallback((message: string, actionLabel?: string, onAction?: () => void, durationMs = 3000) => {
+    if (toastTimeoutRef.current) clearTimeout(toastTimeoutRef.current);
+    setToast({ message, actionLabel, onAction });
+    toastTimeoutRef.current = setTimeout(() => setToast(null), durationMs);
+  }, []);
 
   const [isSettingsOpen, setIsSettingsOpen] = useState(false);
   const [dateFormat, setDateFormat] = useState<string>(() => {
@@ -654,36 +664,52 @@ export default function App() {
           }
 
           if (syncMetadata.localChanges.length > 0) {
-            const changedCards = cleanedCards.filter(c => 
+            const changedCards = cleanedCards.filter(c =>
               syncMetadata.localChanges.includes(c.id)
             );
-            
+
+            const failedIds: string[] = [];
             const deletedCards = changedCards.filter(c => c.isDeleted);
             for (const card of deletedCards) {
               try {
                 await deleteCardFromDropbox(card);
               } catch (error) {
                 console.error(`Failed to upload deleted card ${card.id}:`, error);
+                failedIds.push(card.id);
               }
             }
-            
+
             const activeCards = changedCards.filter(c => !c.isDeleted);
             for (const card of activeCards) {
               try {
                 await uploadCardToDropbox(card);
               } catch (error) {
                 console.error(`Failed to upload card ${card.id}:`, error);
+                failedIds.push(card.id);
               }
             }
-            
-            setSyncMetadata(prev => ({
-              ...prev,
-              lastSyncTime: Date.now(),
-              localChanges: []
-            }));
+
+            if (failedIds.length > 0) {
+              setSyncError(`${failedIds.length}件のアップロードに失敗しました`);
+            } else {
+              setSyncError(null);
+            }
+            // 成功した分だけ未送信から外す。失敗分は残して次回（手動同期・次の編集）に再試行する。
+            // 内容が変わらない場合は state を更新せず、自動再試行の無限ループを防ぐ
+            setSyncMetadata(prev => {
+              const remaining = prev.localChanges.filter(id => failedIds.includes(id));
+              const unchanged = remaining.length === prev.localChanges.length;
+              if (unchanged && failedIds.length > 0) return prev;
+              return {
+                ...prev,
+                lastSyncTime: Date.now(),
+                localChanges: remaining
+              };
+            });
           }
         } catch (error) {
           console.error('Sync error:', error);
+          setSyncError('同期に失敗しました');
           if (error instanceof Error && (error.message.includes('Token refresh failed') || error.message.includes('Unauthorized'))) {
             handleDisconnectDropbox();
           }
@@ -904,6 +930,7 @@ export default function App() {
       const remoteCards = await downloadFromDropbox(forceFullSync);
       if (remoteCards.length === 0 && !forceFullSync) {
         console.log('syncDownload: no remote changes');
+        if (syncMetadata.localChanges.length === 0) setSyncError(null);
         setSyncMetadata(prev => ({ ...prev, lastSyncTime: Date.now() }));
         return;
       }
@@ -941,31 +968,36 @@ export default function App() {
         });
       }
       
-      setSyncMetadata({
-        lastSyncTime: Date.now(),
-        localChanges: []
-      });
-      
+      // ダウンロード成功で未送信（アップロード待ち）を消さない。
+      // アップロード失敗の表示も、未送信が残っている間は消さない
+      if (syncMetadata.localChanges.length === 0) setSyncError(null);
+      setSyncMetadata(prev => ({
+        ...prev,
+        lastSyncTime: Date.now()
+      }));
+
       console.log('syncDownload completed');
-    } catch (error) { 
-      console.error('Dropbox Sync Error:', error); 
-      if (error instanceof Error && (error.message.includes('Unauthorized') || error.message.includes('401'))) { 
-        handleDisconnectDropbox(); 
-      } 
-    } finally { 
+    } catch (error) {
+      console.error('Dropbox Sync Error:', error);
+      setSyncError('ダウンロードに失敗しました');
+      if (error instanceof Error && (error.message.includes('Unauthorized') || error.message.includes('401'))) {
+        handleDisconnectDropbox();
+      }
+    } finally {
       setIsSyncing(false); 
     } 
   };
 
-  const syncUpload = async (token: string, data: Card[]) => { if (!isDropboxConnected) return; setIsSyncing(true); try { await uploadToDropbox(data); } catch (error) { console.error('Dropbox Upload Error:', error); if (error instanceof Error && (error.message.includes('Token refresh failed') || error.message.includes('Unauthorized'))) { handleDisconnectDropbox(); } } finally { setIsSyncing(false); } };
+  const syncUpload = async (token: string, data: Card[]) => { if (!isDropboxConnected) return; setIsSyncing(true); try { await uploadToDropbox(data); setSyncError(null); } catch (error) { console.error('Dropbox Upload Error:', error); setSyncError('アップロードに失敗しました'); if (error instanceof Error && (error.message.includes('Token refresh failed') || error.message.includes('Unauthorized'))) { handleDisconnectDropbox(); } } finally { setIsSyncing(false); } };
 
-  const handleManualSync = async (forceFullSync: boolean = false) => { 
+  const handleManualSync = async (forceFullSync: boolean = false) => {
     setIsSyncing(true);
     try {
       console.log(forceFullSync ? 'Full sync started' : 'Manual sync started');
 
       if (forceFullSync) {
         const allCards = cards;
+        let failCount = 0;
         for (const card of allCards) {
           try {
             if (card.isDeleted) {
@@ -975,13 +1007,23 @@ export default function App() {
             }
           } catch (error) {
             console.error(`Failed to upload ${card.id}:`, error);
+            failCount++;
           }
         }
         await syncDownload(true);
+        if (failCount > 0) {
+          setSyncError(`${failCount}件のアップロードに失敗しました`);
+          showToast(`同期に失敗しました（${failCount}件）`);
+        } else {
+          setSyncError(null);
+          setSyncMetadata(prev => ({ ...prev, lastSyncTime: Date.now(), localChanges: [] }));
+          showToast('同期しました');
+        }
         return;
       }
 
       // 1. localChanges に記録された変更カードをアップロード
+      const failedIds: string[] = [];
       if (syncMetadata.localChanges.length > 0) {
         const changedCards = cards.filter(c =>
           syncMetadata.localChanges.includes(c.id)
@@ -993,6 +1035,7 @@ export default function App() {
             await deleteCardFromDropbox(card);
           } catch (error) {
             console.error(`Failed to upload deleted card ${card.id}:`, error);
+            failedIds.push(card.id);
           }
         }
 
@@ -1002,6 +1045,7 @@ export default function App() {
             await uploadCardToDropbox(card);
           } catch (error) {
             console.error(`Failed to upload card ${card.id}:`, error);
+            failedIds.push(card.id);
           }
         }
       }
@@ -1009,15 +1053,26 @@ export default function App() {
       // 2. デルタダウンロード（cursor以降の変更分のみ取得）
       await syncDownload(false);
 
+      // 成功した分だけ未送信から外し、失敗分は残して再試行できるようにする
       setSyncMetadata(prev => ({
         ...prev,
         lastSyncTime: Date.now(),
-        localChanges: []
+        localChanges: prev.localChanges.filter(id => failedIds.includes(id))
       }));
+
+      if (failedIds.length > 0) {
+        setSyncError(`${failedIds.length}件のアップロードに失敗しました`);
+        showToast(`同期に失敗しました（${failedIds.length}件）`);
+      } else {
+        setSyncError(null);
+        showToast('同期しました');
+      }
 
       console.log('Manual sync completed');
     } catch (error) {
       console.error('Manual sync error:', error);
+      setSyncError('同期に失敗しました');
+      showToast('同期に失敗しました');
     } finally {
       setIsSyncing(false);
     }
@@ -1339,6 +1394,16 @@ export default function App() {
       }));
   };
 
+  // 削除を取り消す（tombstoneを戻して再アップロード対象にする）
+  const undoDeleteCards = (ids: string[]) => {
+    setCards(prev => prev.map(c => ids.includes(c.id) ? { ...c, isDeleted: false, deletedAt: undefined, updatedAt: Date.now() } : c));
+    setSyncMetadata(prev => ({
+      ...prev,
+      localChanges: [...new Set([...prev.localChanges, ...ids])]
+    }));
+    setToast(null);
+  };
+
   const handleDeleteCard = (id: string) => {
     setCards(cards.map(c => c.id === id ? { ...c, isDeleted: true, deletedAt: Date.now(), updatedAt: Date.now() } : c));
     setSyncMetadata(prev => ({
@@ -1347,6 +1412,7 @@ export default function App() {
     }));
     if (activeModalCardId === id) handleCloseModal();
     if (activeSideCardId === id) handleCloseSide();
+    showToast('カードを削除しました', '元に戻す', () => undoDeleteCards([id]), 6000);
   };
 
   const handleCreateHubCard = () => {
@@ -1401,7 +1467,7 @@ export default function App() {
   const handleScrollToTop = () => { mainScrollRef.current?.scrollTo({ top: 0, behavior: 'smooth' }); };
   const handleSelectCard = (id: string) => { const newSelection = new Set(selectedCardIds); if (newSelection.has(id)) newSelection.delete(id); else newSelection.add(id); setSelectedCardIds(newSelection); };
   const handleClickDeleteSelected = () => { if (selectedCardIds.size === 0) return; setShowBatchDeleteConfirm(true); };
-  const confirmBatchDelete = () => { const deletedIds = Array.from(selectedCardIds); setCards(cards.map(c => selectedCardIds.has(c.id) ? { ...c, isDeleted: true, deletedAt: Date.now(), updatedAt: Date.now() } : c)); if (deletedIds.length > 0) { setSyncMetadata(prev => ({ ...prev, localChanges: [...new Set([...prev.localChanges, ...deletedIds])] })); } setSelectedCardIds(new Set()); setIsSelectionMode(false); setShowBatchDeleteConfirm(false); };
+  const confirmBatchDelete = () => { const deletedIds: string[] = Array.from(selectedCardIds); setCards(cards.map(c => selectedCardIds.has(c.id) ? { ...c, isDeleted: true, deletedAt: Date.now(), updatedAt: Date.now() } : c)); if (deletedIds.length > 0) { setSyncMetadata(prev => ({ ...prev, localChanges: [...new Set([...prev.localChanges, ...deletedIds])] })); } setSelectedCardIds(new Set()); setIsSelectionMode(false); setShowBatchDeleteConfirm(false); showToast(`${deletedIds.length}枚のカードを削除しました`, '元に戻す', () => undoDeleteCards(deletedIds), 6000); };
   const handleBatchAddTag = () => { if (!batchTagInput.trim()) return; const tagToAdd = batchTagInput.trim(); const changedIds: string[] = []; setCards(cards.map(c => { if (selectedCardIds.has(c.id)) { const currentStacks = c.stacks || []; if (!currentStacks.includes(tagToAdd)) { changedIds.push(c.id); return { ...c, stacks: [...currentStacks, tagToAdd], updatedAt: Date.now() }; } } return c; })); if (changedIds.length > 0) { setSyncMetadata(prev => ({ ...prev, localChanges: [...new Set([...prev.localChanges, ...changedIds])] })); } setBatchTagInput(''); };
   const handleBatchRemoveTag = (tag: string) => { const changedIds: string[] = []; setCards(cards.map(c => { if (selectedCardIds.has(c.id)) { const currentStacks = c.stacks || []; if (currentStacks.includes(tag)) { changedIds.push(c.id); return { ...c, stacks: currentStacks.filter(s => s !== tag), updatedAt: Date.now() }; } } return c; })); if (changedIds.length > 0) { setSyncMetadata(prev => ({ ...prev, localChanges: [...new Set([...prev.localChanges, ...changedIds])] })); } };
 
@@ -1507,7 +1573,15 @@ return (
       {isSidebarOpen && <div className="fixed inset-0 bg-black/20 z-40 md:hidden backdrop-blur-sm" onClick={() => setIsSidebarOpen(false)} />}
       <SettingsModal isOpen={isSettingsOpen} onClose={() => setIsSettingsOpen(false)} dateFormat={dateFormat} onDateFormatChange={handleDateFormatChange} cardCount={stats.total} onDeleteAllCards={handleDeleteAllCards} onExportCards={handleExportCards} onResetLocalData={handleResetLocalData} isDropboxConnected={isDropboxConnected} pendingChanges={syncMetadata.localChanges.length} />
       {showBatchTagModal && (<div className="fixed inset-0 z-[110] flex items-center justify-center p-4 bg-stone-900/20 backdrop-blur-[1px]"><div className="bg-white p-6 rounded-lg shadow-xl max-w-sm w-full border border-stone-200 animate-in zoom-in-95 duration-200"><h3 className="text-lg font-bold text-stone-800 mb-4 flex items-center gap-2"><Tag size={20} />タグの管理</h3><div className="mb-4"><label className="text-xs font-bold text-stone-400 uppercase block mb-1">タグを追加</label><div className="flex gap-2"><input type="text" className="flex-1 border border-stone-300 rounded px-3 py-1.5 text-sm focus:outline-none focus:ring-2 focus:ring-blue-200" placeholder="タグ名を入力" value={batchTagInput} onChange={(e) => setBatchTagInput(e.target.value)} onKeyDown={(e) => e.key === 'Enter' && handleBatchAddTag()} /><button onClick={handleBatchAddTag} className="bg-stone-800 text-white px-3 py-1.5 rounded text-sm hover:bg-stone-900 transition-colors">追加</button></div></div><div className="mb-6"><label className="text-xs font-bold text-stone-400 uppercase block mb-2">現在のタグ (クリックして削除)</label><div className="flex flex-wrap gap-2">{commonStacks.map(stack => (<button key={stack} onClick={() => handleBatchRemoveTag(stack)} className="bg-stone-100 text-stone-600 px-2 py-1 rounded text-sm hover:bg-red-100 hover:text-red-600 hover:line-through transition-colors">{stack}</button>))} {commonStacks.length === 0 && <span className="text-sm text-stone-400 italic">タグなし</span>}</div></div><div className="flex justify-end"><button onClick={() => setShowBatchTagModal(false)} className="px-4 py-2 rounded-md bg-stone-100 text-stone-600 hover:bg-stone-200 font-medium transition-colors">閉じる</button></div></div></div>)}
-      {showBatchDeleteConfirm && (<div className="fixed inset-0 z-[110] flex items-center justify-center p-4 bg-stone-900/20 backdrop-blur-[1px]"><div className="bg-white p-6 rounded-lg shadow-xl max-w-sm w-full border border-stone-200 animate-in zoom-in-95 duration-200"><div className="flex flex-col items-center text-center gap-3 mb-6"><div className="bg-red-100 p-3 rounded-full text-red-600"><AlertTriangle size={32} /></div><h3 className="text-lg font-bold text-stone-800">カードを削除しますか？</h3><p className="text-sm text-stone-500">{selectedCardIds.size}枚のカードを削除します。この操作は元に戻せません。</p></div><div className="flex gap-3"><button onClick={() => setShowBatchDeleteConfirm(false)} className="flex-1 px-4 py-2 rounded-md bg-stone-100 text-stone-600 hover:bg-stone-200 font-medium transition-colors">キャンセル</button><button onClick={confirmBatchDelete} className="flex-1 px-4 py-2 rounded-md bg-red-600 text-white hover:bg-red-700 font-bold transition-colors shadow-sm">削除する</button></div></div></div>)}
+      {showBatchDeleteConfirm && (<div className="fixed inset-0 z-[110] flex items-center justify-center p-4 bg-stone-900/20 backdrop-blur-[1px]"><div className="bg-white p-6 rounded-lg shadow-xl max-w-sm w-full border border-stone-200 animate-in zoom-in-95 duration-200"><div className="flex flex-col items-center text-center gap-3 mb-6"><div className="bg-red-100 p-3 rounded-full text-red-600"><AlertTriangle size={32} /></div><h3 className="text-lg font-bold text-stone-800">カードを削除しますか？</h3><p className="text-sm text-stone-500">{selectedCardIds.size}枚のカードを削除します。削除直後は「元に戻す」で取り消せます。</p></div><div className="flex gap-3"><button onClick={() => setShowBatchDeleteConfirm(false)} className="flex-1 px-4 py-2 rounded-md bg-stone-100 text-stone-600 hover:bg-stone-200 font-medium transition-colors">キャンセル</button><button onClick={confirmBatchDelete} className="flex-1 px-4 py-2 rounded-md bg-red-600 text-white hover:bg-red-700 font-bold transition-colors shadow-sm">削除する</button></div></div></div>)}
+      {toast && (
+        <div className="fixed left-1/2 -translate-x-1/2 z-[120] flex items-center gap-3 bg-stone-800 text-white text-sm pl-4 pr-2 py-2 rounded-full shadow-xl animate-in fade-in slide-in-from-bottom-2 duration-200" style={{ bottom: 'calc(env(safe-area-inset-bottom) + 96px)' }} role="status">
+          <span className="whitespace-nowrap">{toast.message}</span>
+          {toast.actionLabel && toast.onAction && (
+            <button onClick={toast.onAction} className="font-bold text-amber-300 hover:text-amber-200 px-2 py-1 rounded-full transition-colors whitespace-nowrap">{toast.actionLabel}</button>
+          )}
+        </div>
+      )}
 
       {/* モーダルオーバーレイ - サイドバー+メイン画面（右側カード除く）全体をカバー (z-index 50) */}
       {activeModalCard && (
@@ -1614,7 +1688,7 @@ return (
                         </div>
                       )
                     ))}{allStacks.length === 0 && <p className="px-3 text-xs text-stone-300 italic">No tags yet</p>}</div></div>
-                <div className="pt-2 border-t border-stone-200/50"><h3 className="px-3 text-xs font-bold text-stone-400 uppercase tracking-wider mb-2 flex items-center gap-2 mt-4"><Cloud size={12} /> Sync</h3>{isDropboxConnected ? (<div className="px-3 space-y-2"><button onClick={handleDisconnectDropbox} className="w-full bg-blue-100 text-blue-700 text-xs py-2 rounded-md font-bold hover:bg-blue-200 transition-colors flex items-center justify-center gap-2"><Cloud size={14} />{isSyncing ? '同期中...' : 'Dropbox 接続済み'}</button><button onClick={(e) => handleManualSync(e.shiftKey)} disabled={isSyncing}  className="w-full bg-stone-200 text-stone-600 text-xs py-2 rounded-md font-bold hover:bg-stone-300 transition-colors flex items-center justify-center gap-2 disabled:opacity-50"><RefreshCw size={14} className={isSyncing ? "animate-spin" : ""} />今すぐ同期</button><p className="text-[11px] text-stone-400 text-center pt-0.5">{syncMetadata.localChanges.length > 0 ? `未送信の変更 ${syncMetadata.localChanges.length} 件` : '未送信の変更はありません'}</p></div>) : (<div className="px-3"><button onClick={handleConnectDropbox} className="w-full bg-stone-200 text-stone-600 text-xs py-2 rounded-md font-bold hover:bg-stone-300 transition-colors flex items-center justify-center gap-2"><Cloud size={14} />Dropbox に接続</button></div>)}</div>
+                <div className="pt-2 border-t border-stone-200/50"><h3 className="px-3 text-xs font-bold text-stone-400 uppercase tracking-wider mb-2 flex items-center gap-2 mt-4"><Cloud size={12} /> Sync</h3>{isDropboxConnected ? (<div className="px-3 space-y-2"><button onClick={handleDisconnectDropbox} className="w-full bg-blue-100 text-blue-700 text-xs py-2 rounded-md font-bold hover:bg-blue-200 transition-colors flex items-center justify-center gap-2"><Cloud size={14} />{isSyncing ? '同期中...' : 'Dropbox 接続済み'}</button><button onClick={(e) => handleManualSync(e.shiftKey)} disabled={isSyncing}  className="w-full bg-stone-200 text-stone-600 text-xs py-2 rounded-md font-bold hover:bg-stone-300 transition-colors flex items-center justify-center gap-2 disabled:opacity-50"><RefreshCw size={14} className={isSyncing ? "animate-spin" : ""} />今すぐ同期</button><p className="text-[11px] text-stone-400 text-center pt-0.5">{syncMetadata.localChanges.length > 0 ? `未送信の変更 ${syncMetadata.localChanges.length} 件` : '未送信の変更はありません'}</p>{syncError && <p className="text-[11px] text-red-600 text-center">{syncError}</p>}{syncMetadata.lastSyncTime > 0 && <p className="text-[11px] text-stone-400 text-center">最終同期 {new Date(syncMetadata.lastSyncTime).toLocaleTimeString('ja-JP', { hour: '2-digit', minute: '2-digit' })}</p>}</div>) : (<div className="px-3"><button onClick={handleConnectDropbox} className="w-full bg-stone-200 text-stone-600 text-xs py-2 rounded-md font-bold hover:bg-stone-300 transition-colors flex items-center justify-center gap-2"><Cloud size={14} />Dropbox に接続</button></div>)}</div>
                 <div className="pt-4 border-t border-stone-200/50"><button onClick={() => setIsSettingsOpen(true)} className="w-full text-left px-3 py-2 rounded-md flex items-center gap-3 text-sm font-medium text-stone-500 hover:text-stone-900 transition-colors"><Settings size={18} />設定</button></div>
             </nav>
         </div>
@@ -1715,13 +1789,18 @@ return (
                               </button>
                               
                               {isDropboxConnected && (
-                                  <button 
-                                      onClick={(e) => handleManualSync(e.shiftKey)} 
+                                  <button
+                                      onClick={(e) => handleManualSync(e.shiftKey)}
                                       disabled={isSyncing}
-                                      title={isSyncing ? '同期中...' : '今すぐ同期 (Shift+クリックでフル同期)'}
-                                      className="text-stone-500 hover:text-stone-800 hover:bg-stone-300/50 p-2 rounded-full transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
+                                      title={isSyncing ? '同期中...' : syncError ? `${syncError}（クリックで再試行）` : syncMetadata.localChanges.length > 0 ? `未送信の変更 ${syncMetadata.localChanges.length} 件（クリックで同期）` : '今すぐ同期 (Shift+クリックでフル同期)'}
+                                      className="relative text-stone-500 hover:text-stone-800 hover:bg-stone-300/50 p-2 rounded-full transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
                                   >
                                       <RefreshCw size={20} className={isSyncing ? "animate-spin" : ""} />
+                                      {(syncError || syncMetadata.localChanges.length > 0) && (
+                                          <span className={`absolute -top-0.5 -right-0.5 min-w-[16px] h-4 px-0.5 rounded-full text-[10px] font-bold text-white flex items-center justify-center ${syncError ? 'bg-red-500' : 'bg-blue-500'}`}>
+                                              {syncError ? '!' : syncMetadata.localChanges.length > 9 ? '9+' : syncMetadata.localChanges.length}
+                                          </span>
+                                      )}
                                   </button>
                               )}
                               
@@ -1861,8 +1940,13 @@ return (
                                   <button onClick={handleScrollToTop} className="flex items-center justify-center justify-self-center w-12 h-12 rounded-full text-stone-600 active:bg-stone-400/20 transition-colors" aria-label="画面上部までスクロール">
                                           <ArrowUp size={24} />
                                       </button>
-                                      <button onClick={(e) => isDropboxConnected ? handleManualSync(e.shiftKey) : handleConnectDropbox()} disabled={isSyncing} className="flex items-center justify-center justify-self-center w-12 h-12 rounded-full text-stone-600 active:bg-stone-400/20 transition-colors disabled:opacity-50" aria-label="同期">
+                                      <button onClick={(e) => isDropboxConnected ? handleManualSync(e.shiftKey) : handleConnectDropbox()} disabled={isSyncing} className="relative flex items-center justify-center justify-self-center w-12 h-12 rounded-full text-stone-600 active:bg-stone-400/20 transition-colors disabled:opacity-50" aria-label={syncError ? `同期に失敗しています（${syncError}）。タップで再試行` : syncMetadata.localChanges.length > 0 ? `同期（未送信の変更 ${syncMetadata.localChanges.length} 件）` : '同期'}>
                                           <RefreshCw size={24} className={isSyncing ? 'animate-spin' : ''} />
+                                          {(syncError || syncMetadata.localChanges.length > 0) && (
+                                              <span className={`absolute top-0.5 right-0.5 min-w-[16px] h-4 px-0.5 rounded-full text-[10px] font-bold text-white flex items-center justify-center ${syncError ? 'bg-red-500' : 'bg-blue-500'}`}>
+                                                  {syncError ? '!' : syncMetadata.localChanges.length > 9 ? '9+' : syncMetadata.localChanges.length}
+                                              </span>
+                                          )}
                                       </button>
                                   <button onClick={handleRandomCard} className="col-start-4 flex items-center justify-center justify-self-center w-12 h-12 rounded-full text-stone-600 active:bg-stone-400/20 transition-colors" aria-label="ランダムにカードを表示">
                                           <Dices size={24} />
