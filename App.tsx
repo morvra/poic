@@ -1017,7 +1017,6 @@ export default function App() {
         } else {
           setSyncError(null);
           setSyncMetadata(prev => ({ ...prev, lastSyncTime: Date.now(), localChanges: [] }));
-          showToast('同期しました');
         }
         return;
       }
@@ -1065,7 +1064,6 @@ export default function App() {
         showToast(`同期に失敗しました（${failedIds.length}件）`);
       } else {
         setSyncError(null);
-        showToast('同期しました');
       }
 
       console.log('Manual sync completed');
