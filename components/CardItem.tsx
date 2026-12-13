@@ -77,7 +77,7 @@ export const CardItem: React.FC<CardItemProps> = ({
   const previewImage = imageMatch ? { alt: imageMatch[1], url: imageMatch[2] } : null;
 
   // 縦長の画像（スマホのスクショ等）は contain だと細い帯になって見にくいため、
-  // 縦横比が 4:5 より縦長なら横幅に合わせて上端基準で切り取る。正方形に近い形は全体を見せる。
+  // 縦横比が 4:5 より縦長なら横幅に合わせて中央基準で切り取る。正方形に近い形は全体を見せる。
   const [tallImageUrl, setTallImageUrl] = useState<string | null>(null);
   const previewIsTall = !!previewImage && tallImageUrl === previewImage.url;
 
@@ -192,7 +192,7 @@ export const CardItem: React.FC<CardItemProps> = ({
                   if (w > 0 && h / w > 1.25) setTallImageUrl(previewImage.url);
                 }}
                 className="block w-full h-full rounded-sm"
-                style={{ objectFit: previewIsTall ? 'cover' : 'contain', objectPosition: 'top' }}
+                style={{ objectFit: previewIsTall ? 'cover' : 'contain', objectPosition: 'center' }}
               />
           </div>
         ) : (
