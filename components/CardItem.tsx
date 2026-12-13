@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useState } from 'react';
 import { Card, CardType, SortOrder } from '../types';
 import { formatTimestampByPattern, formatDateWithDay, parseTitleAsLink, shortenDateFormat } from '../utils';
 import { CardRenderer } from './CardRenderer';
@@ -75,6 +75,11 @@ export const CardItem: React.FC<CardItemProps> = ({
   // Markdown画像を含むカードは、一覧では本文を出さず最初の画像だけを表示する
   const imageMatch = card.body.match(/!\[(.*?)\]\((https?:\/\/[^\)]+)\)/);
   const previewImage = imageMatch ? { alt: imageMatch[1], url: imageMatch[2] } : null;
+
+  // 縦長の画像（スマホのスクショ等）は contain だと細い帯になって見にくいため、
+  // 縦横比が 4:5 より縦長なら横幅に合わせて上端基準で切り取る。正方形に近い形は全体を見せる。
+  const [tallImageUrl, setTallImageUrl] = useState<string | null>(null);
+  const previewIsTall = !!previewImage && tallImageUrl === previewImage.url;
 
   return (
     <div
@@ -182,7 +187,12 @@ export const CardItem: React.FC<CardItemProps> = ({
                 alt={previewImage.alt}
                 title={previewImage.alt || previewImage.url}
                 loading="lazy"
-                className="block w-full h-full object-contain rounded-sm"
+                onLoad={(e) => {
+                  const { naturalWidth: w, naturalHeight: h } = e.currentTarget;
+                  if (w > 0 && h / w > 1.25) setTallImageUrl(previewImage.url);
+                }}
+                className="block w-full h-full rounded-sm"
+                style={{ objectFit: previewIsTall ? 'cover' : 'contain', objectPosition: 'top' }}
               />
           </div>
         ) : (
